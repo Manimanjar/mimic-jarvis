@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Mimic" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/mimic_primary</item>
+        <item name="colorAccent">@color/mimic_accent</item>
+        <item name="android:windowBackground">@color/mimic_bg</item>
+        <item name="android:statusBarColor">@color/mimic_bg</item>
+        <item name="android:navigationBarColor">@color/mimic_bg</item>
+        <item name="android:textColorPrimary">@color/mimic_text</item>
+        <item name="android:textColorSecondary">@color/mimic_muted</item>
+    </style>
+</resources>

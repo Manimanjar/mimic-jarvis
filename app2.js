@@ -8,7 +8,7 @@ function renderList() {
       <div class="avatar" style="background:${c.av}">${c.init}</div>
       <div class="rowmain">
         <div class="rowtop"><strong>${c.name}</strong><span class="rowtime">${last.ts || ""}</span></div>
-        <div class="rowsub">${last.ai ? '<span class="aiSpark">✳</span>' : ""}${prefix}${esc(last.t)}</div>
+        <div class="rowsub">${last.ai ? '<span class="aiSpark">✳</span>' : ""}${c.app ? `<span class="srcpill">${esc(c.app)}</span>` : ""}${prefix}${esc(last.t)}</div>
       </div>
       ${c.unread ? `<span class="badge">${c.unread}</span>` : ""}
     </button>`;
@@ -19,7 +19,9 @@ function renderChat() {
   const c = CONTACTS[S.active];
   if (!c) return;
   $("#chatName").textContent = c.name;
-  $("#chatStatus").textContent = c.auto ? "Mimic tere vallo bol raha hai" : c.online;
+  $("#chatStatus").textContent = c.auto
+    ? "Mimic · " + (c.app || "Chat") + " · " + (c.mode === "assist" ? "assist draft" : "direct reply")
+    : c.online;
   const av = $("#chatAvatar");
   av.textContent = c.init; av.style.background = c.av;
   const ab = $("#chatAuto");
@@ -248,6 +250,7 @@ function needsApproval(c, incomingText, parts) {
   if (S.settings.approval === false) return "";
   const intent = detect(incomingText);
   const whole = (incomingText + " " + parts.join(" ")).toLowerCase();
+  if (c.mode === "assist") return (c.app || "Chat") + " assist mode";
   const goal = (S.memory.people && S.memory.people[c.id] || {}).goal;
   const romantic = /\b(love|miss you|miss u|cute|date|night ?out|ghumne|dinner|jaan|baby|crush)\b/.test(whole);
   if (["invite", "plan"].includes(intent)) return "Plan / commitment";

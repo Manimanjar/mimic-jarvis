@@ -1,0 +1,333 @@
+package com.mimic.jarvis
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+class MainActivity : AppCompatActivity() {
+
+    private var updateReceiver: android.content.BroadcastReceiver? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        bindEngineUi()
+        bindTwinUi()
+        bindButtons()
+        applyIntentExtras(intent)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
+        refreshAll()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyIntentExtras(intent)
+        refreshAll()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Pipeline.onUpdate = { runOnUiThread { refreshAll() } }
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                refreshAll()
+            }
+        }
+        updateReceiver = receiver
+        try {
+            ContextCompat.registerReceiver(
+                this, receiver, IntentFilter(Pipeline.ACTION_UPDATE),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
+        refreshAll()
+    }
+
+    override fun onPause() {
+        try {
+            updateReceiver?.let { unregisterReceiver(it) }
+        } catch (_: Exception) {
+        }
+        updateReceiver = null
+        super.onPause()
+    }
+
+    private fun applyIntentExtras(intent: Intent?) {
+        val draft = intent?.getStringExtra("edit_draft")
+        val contact = intent?.getStringExtra("edit_contact")
+        if (!draft.isNullOrBlank()) {
+            findViewById<EditText>(R.id.draftEdit).setText(draft)
+        }
+        if (!contact.isNullOrBlank()) {
+            findViewById<EditText>(R.id.contactNameEdit).setText(contact)
+        }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    private fun bindButtons() {
+        findViewById<Button>(R.id.btnNotif).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
+            val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            startActivity(i)
+        }
+        findViewById<Button>(R.id.btnBattery).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnPostNotif).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+            } else {
+                toast("Notification alerts are allowed")
+            }
+        }
+        findViewById<Button>(R.id.btnStart).setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                toast("Allow the floating bubble permission first")
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else {
+                BubbleService.start(this)
+                toast("Mimic bubble starting…")
+                Handler(Looper.getMainLooper()).postDelayed({ refreshAll() }, 700)
+            }
+        }
+        findViewById<Button>(R.id.btnStop).setOnClickListener {
+            BubbleService.stop(this)
+            toast("Bubble stopped")
+            refreshAll()
+        }
+        findViewById<Button>(R.id.btnSimWa).setOnClickListener {
+            Pipeline.handleIncoming(
+                this, AppInfo.WHATSAPP, "Simran",
+                "aaj da plan ki hai, milte hai kya?", null, null, null
+            )
+            toast("WhatsApp simulation queued — watch approvals")
+        }
+        findViewById<Button>(R.id.btnSimSnap).setOnClickListener {
+            Pipeline.handleIncoming(
+                this, AppInfo.SNAPCHAT, "Kiara",
+                "[Snapchat chat] open Snapchat to read it", null, null, null
+            )
+            toast("Snapchat simulation queued — assist draft expected")
+        }
+        findViewById<Button>(R.id.btnSendDraft).setOnClickListener {
+            val contact = findViewById<EditText>(R.id.contactNameEdit).text.toString().trim()
+            val draft = findViewById<EditText>(R.id.draftEdit).text.toString().trim()
+            if (contact.isBlank() || draft.isBlank()) {
+                toast("Add a friend name and a draft first")
+            } else {
+                Pipeline.sendManual(this, contact, draft)
+                findViewById<EditText>(R.id.draftEdit).setText("")
+            }
+        }
+        findViewById<Button>(R.id.btnSaveEngine).setOnClickListener { saveEngineFromUi() }
+        findViewById<Button>(R.id.btnSaveTwin).setOnClickListener { saveTwinFromUi() }
+        findViewById<Button>(R.id.btnExport).setOnClickListener {
+            val json = MemoryStore.exportJson(this)
+            findViewById<EditText>(R.id.exportEdit).setText(json)
+            try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Mimic Twin Memory", json))
+                toast("Twin memory copied + shown below")
+            } catch (_: Exception) {
+                toast("Twin memory shown below")
+            }
+        }
+        findViewById<Button>(R.id.btnImport).setOnClickListener {
+            val text = findViewById<EditText>(R.id.exportEdit).text.toString()
+            if (MemoryStore.importJson(this, text)) {
+                bindTwinUi()
+                toast("Twin memory imported")
+            } else {
+                toast("Import failed — paste a valid exported JSON")
+            }
+            refreshAll()
+        }
+    }
+
+    private fun bindEngineUi() {
+        val spinner = findViewById<Spinner>(R.id.engineSpinner)
+        val labels = listOf(
+            "Prototype mock (offline)",
+            "OpenAI-compatible · OpenRouter / Groq / Gemini",
+            "Local on-phone model (fallback: mock for now)"
+        )
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        val s = MemoryStore.loadEngine(this)
+        spinner.setSelection(
+            when (s.engine) {
+                "openai" -> 1
+                "local" -> 2
+                else -> 0
+            }
+        )
+        findViewById<EditText>(R.id.baseUrlEdit).setText(s.baseUrl)
+        findViewById<EditText>(R.id.modelEdit).setText(s.model)
+        findViewById<EditText>(R.id.apiKeyEdit).setText(s.apiKey)
+    }
+
+    private fun saveEngineFromUi() {
+        val pos = findViewById<Spinner>(R.id.engineSpinner).selectedItemPosition
+        val s = MemoryStore.loadEngine(this)
+        s.engine = when (pos) {
+            1 -> "openai"
+            2 -> "local"
+            else -> "mock"
+        }
+        s.baseUrl = findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim()
+        s.model = findViewById<EditText>(R.id.modelEdit).text.toString().trim()
+        s.apiKey = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
+        MemoryStore.saveEngine(this, s)
+        MemoryStore.appendLog(this, "engine settings saved (${s.engine})")
+        toast("Engine settings saved on this device")
+        refreshAll()
+    }
+
+    private fun bindTwinUi() {
+        val mem = MemoryStore.loadTwin(this)
+        findViewById<EditText>(R.id.identityEdit).setText(mem.identity)
+        findViewById<EditText>(R.id.interestsEdit).setText(mem.interests)
+        findViewById<EditText>(R.id.examplesEdit).setText(mem.examples.joinToString("\n"))
+        val nameView = findViewById<EditText>(R.id.contactNameEdit)
+        val key = nameView.text.toString().trim().lowercase().ifBlank { "simran" }
+        findViewById<EditText>(R.id.contactNoteEdit).setText(mem.contactNotes[key] ?: "")
+    }
+
+    private fun saveTwinFromUi() {
+        val mem = MemoryStore.loadTwin(this)
+        mem.identity = findViewById<EditText>(R.id.identityEdit).text.toString().trim()
+        mem.interests = findViewById<EditText>(R.id.interestsEdit).text.toString().trim()
+        mem.examples = findViewById<EditText>(R.id.examplesEdit).text.toString()
+            .lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+        val contact = findViewById<EditText>(R.id.contactNameEdit).text.toString().trim()
+        val note = findViewById<EditText>(R.id.contactNoteEdit).text.toString().trim()
+        if (contact.isNotBlank()) mem.contactNotes[contact.lowercase()] = note
+        MemoryStore.saveTwin(this, mem)
+        toast("Twin memory saved — survives model switches")
+        refreshAll()
+    }
+
+    private fun notificationAccessOn(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS)
+        return enabled?.contains(packageName) == true
+    }
+
+    private fun batteryOk(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun alertsOk(): Boolean = if (Build.VERSION.SDK_INT >= 33) {
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+
+    private fun refreshAll() {
+        val status = StringBuilder()
+        status.append(if (notificationAccessOn()) "✓ Chat access (notification listener)" else "○ Chat access — tap “1 · Chat access”")
+        status.append("\n")
+        status.append(if (Settings.canDrawOverlays(this)) "✓ Floating bubble permission" else "○ Floating bubble — tap “2 · Bubble”")
+        status.append("\n")
+        status.append(if (batteryOk()) "✓ Battery unrestricted" else "○ Battery — allow unrestricted or the bubble may be killed")
+        status.append("\n")
+        status.append(if (alertsOk()) "✓ Approval alerts" else "○ Approval alerts — tap “4 · Alerts”")
+        status.append("\n")
+        status.append(if (BubbleService.isRunning) "✓ Bubble service running" else "○ Bubble service stopped — tap Start bubble")
+        findViewById<TextView>(R.id.statusText).text = status.toString()
+
+        val approvals = MemoryStore.loadApprovals(this)
+        val box = findViewById<LinearLayout>(R.id.approvalsBox)
+        box.removeAllViews()
+        if (approvals.isEmpty()) {
+            val t = TextView(this)
+            t.text = "Nothing waiting. Plans and romantic drafts will appear here (and as notifications)."
+            t.setTextColor(0xFF9D9AB5.toInt())
+            t.textSize = 13f
+            box.addView(t)
+        } else {
+            approvals.forEach { a -> box.addView(approvalCard(a)) }
+        }
+
+        val logs = MemoryStore.loadLogs(this)
+        findViewById<TextView>(R.id.logsText).text = if (logs.isBlank()) "No activity yet." else logs
+    }
+
+    private fun approvalCard(a: Approval): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.card_bg)
+            setPadding(28, 22, 28, 22)
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.setMargins(0, 0, 0, 18)
+            layoutParams = lp
+        }
+        val title = TextView(this).apply {
+            text = "${a.contact} · ${AppInfo.label(a.pkg)} · ${a.reason}"
+            setTextColor(0xFFECEAF6.toInt()); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val body = TextView(this).apply {
+            text = "Her: ${a.incoming}\nDraft: ${a.draft.ifBlank { "(needs you personally)" }}"
+            setTextColor(0xFFB8B5CF.toInt()); textSize = 13f
+        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun mkBtn(label: String, weight: Float): Button {
+            val b = Button(this@MainActivity)
+            b.text = label
+            b.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+            row.addView(b)
+            return b
+        }
+        mkBtn("✓ Send", 1f).setOnClickListener {
+            Pipeline.approveApproval(this, a.id)
+            refreshAll()
+        }
+        mkBtn("Edit", 1f).setOnClickListener {
+            Pipeline.editIntent(this, a.id)?.let { startActivity(it) }
+            refreshAll()
+        }
+        mkBtn("Dismiss", 1f).setOnClickListener {
+            Pipeline.dismissApproval(this, a.id)
+            refreshAll()
+        }
+        card.addView(title)
+        card.addView(body)
+        card.addView(row)
+        return card
+    }
+}

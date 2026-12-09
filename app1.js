@@ -35,7 +35,8 @@ function defaultMemory() {
     contacts: {
       simran: "best friend · roast + meme tone ok · spicy-flirty joke energy only, never explicit · never formal English",
       garry: "work friend · short + practical · deadline mode · no bakwaas during office hours",
-      mehak: "sweet friend · warm + teasing · decisive on small choices (pink/green type)",
+      mehak: "sweet friend · warm + teasing · decisive on small choices (pink/green type) · Instagram assist mode",
+      kiara: "Snapchat friend · playful snaps-only energy · text here is rare, keep it short + funny · Snapchat assist mode",
       mummy: "respectful · no slang, no roast · caring close · photo request = 'baad ch pakka'",
     },
     people: {},
@@ -231,6 +232,7 @@ const AV = {
   garry: "linear-gradient(135deg,#38bdf8,#6366f1)",
   mehak: "linear-gradient(135deg,#fbbf24,#f472b6)",
   mummy: "linear-gradient(135deg,#34d399,#0ea5e9)",
+  kiara: "linear-gradient(135deg,#facc15,#a78bfa)",
 };
 
 /* ================= line banks (romanized, never Gurmukhi/Devanagari) ================= */
@@ -430,6 +432,11 @@ const OPENERS = {
     "apni playlist bhej na, naya music chahiye", "ik cake da naam 'the situation' hai 😭",
     "main ik lamp naal pyaar ch pai haan",
   ],
+  kiara: [
+    "snap kholi toh text ni tha, ye kya scene hai 😭", "mera streak toot jayega, kuch bhej",
+    "snap bhej jaldi, boring hai din", "yeh wala snap dobara bhej, delete ho gaya",
+    "online hai snap pe ya ghost mode me hai tu",
+  ],
   mummy: [
     "beta roti kha li?", "ghar aana kadon hai?", "main ik forward bhejya, padh le",
     "tere cousin di engagement pakki ho gayi, pata hai?", "papa nu call kar",
@@ -444,13 +451,15 @@ const REACTIONS = {
     "weirdly helpful si", "haan haan, samajh gaya", "main ignore karda haan eh gal"],
   mehak: ["hahaha love it", "tu bahut funny hai yaar", "haan taan sahi",
     "mainu pata si tu ehhi kehna", "perfect 🥰", "details bhej de"],
+  kiara: ["hahaha snap wala scene hai", "bol bol, snap pe mat bhej text kar 😭",
+    "streak bach gaya, thank you", "tu toh full ghost nikla snap pe"],
   mummy: ["theek hai beta", "acha acha", "photo bhej", "papa nu das dendi haan",
     "jhoot mat bol", "khaana kha le, dubla lag raha hai"],
 };
 
 const CONTACTS = {
   simran: {
-    id: "simran", name: "Simran", tag: "best friend", av: AV.simran, init: "S", unread: 1, auto: true, online: "online",
+    id: "simran", name: "Simran", tag: "best friend", av: AV.simran, init: "S", unread: 1, auto: true, online: "online", app: "WhatsApp", mode: "direct",
     messages: [
       { f: "them", t: "oye hor kithe gayab hai tu? aaj plan hai ya nahi 👀", ts: minsAgo(26) },
       { f: "me", ai: true, t: "gayab ni haan yaar, bas phone silent si 😌", ts: minsAgo(24) },
@@ -459,7 +468,7 @@ const CONTACTS = {
     ],
   },
   garry: {
-    id: "garry", name: "Garry", tag: "work friend", av: AV.garry, init: "G", unread: 0, auto: true, online: "last seen 2m ago",
+    id: "garry", name: "Garry", tag: "work friend", av: AV.garry, init: "G", unread: 0, auto: true, online: "last seen 2m ago", app: "WhatsApp", mode: "direct",
     messages: [
       { f: "them", t: "bro deck bhej diya? client ne fer puchh liya", ts: minsAgo(88) },
       { f: "me", ai: true, t: "bhej diya. important cheezein bold kar diya, boss vi miss ni kar sakda", ts: minsAgo(86) },
@@ -467,7 +476,7 @@ const CONTACTS = {
     ],
   },
   mehak: {
-    id: "mehak", name: "Mehak", tag: "the sweet one", av: AV.mehak, init: "M", unread: 2, auto: true, online: "online",
+    id: "mehak", name: "Mehak", tag: "the sweet one", av: AV.mehak, init: "M", unread: 2, auto: true, online: "online", app: "Instagram", mode: "assist",
     messages: [
       { f: "them", t: "mainu ik naya cafe mili, bahut cute hai, chalna hai zaroor", ts: minsAgo(134) },
       { f: "me", ai: true, t: "bas bol. cake hai ya sirf coffee da scene hai", ts: minsAgo(132) },
@@ -475,8 +484,17 @@ const CONTACTS = {
       { f: "them", t: "toh saturday?", ts: minsAgo(12) },
     ],
   },
+  kiara: {
+    id: "kiara", name: "Kiara", tag: "snapchat friend", av: AV.kiara, init: "K", unread: 1, auto: true,
+    online: "on Snapchat · assist mode", app: "Snapchat", mode: "assist",
+    messages: [
+      { f: "them", t: "snap kholi maine, text kahan hai 👀", ts: minsAgo(40) },
+      { f: "me", t: "snap me text ni hota, ye chat hai 😌", ts: minsAgo(38) },
+      { f: "them", t: "ohhh toh yahaan text karte hai. streak ka kya hoga fir", ts: minsAgo(12) },
+    ],
+  },
   mummy: {
-    id: "mummy", name: "Mummy", tag: "family", av: AV.mummy, init: "M", unread: 0, auto: true, family: true,
+    id: "mummy", name: "Mummy", tag: "family", av: AV.mummy, init: "M", unread: 0, auto: true, family: true, app: "WhatsApp", mode: "direct",
     online: "last seen yesterday", persona: "mummy",
     messages: [
       { f: "them", t: "beta, roti kha li?", ts: minsAgo(180) },

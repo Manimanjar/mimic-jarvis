@@ -1,0 +1,106 @@
+package com.mimic.jarvis
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+interface ReplyEngine {
+    fun generate(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String?
+}
+
+object ScriptGuard {
+    fun clean(text: String?): String? {
+        val t = text?.trim()?.take(800) ?: return null
+        if (t.isEmpty()) return null
+        if (BehaviorCore.containsBannedScript(t)) return null
+        return t
+    }
+}
+
+/** Offline template engine — the prototype voice, also the fallback when a cloud engine fails. */
+class MockReplyEngine : ReplyEngine {
+    override fun generate(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String? {
+        val t = incoming.lowercase()
+        fun pickFrom(bank: List<String>): String {
+            val seed = kotlin.math.abs((incoming.hashCode() + recent.size * 31)) % bank.size
+            return bank[seed]
+        }
+        val reply = when {
+            Regex("(?i)^(hi|hey|hello|yo|oye|oi|sat sri akal|ssa)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("oye hoye, aa gaya tu", "hor kida yaar?", "haan bol, sunn raha haan"))
+            Regex("(?i)(kida|kaise|haal|how are|wyd|scene kya)").containsMatchIn(t) ->
+                pickFrom(listOf("bas yaar, koi nawa scene ni. tu das", "ekdum first class. tussi daso", "zindagi mast, bas jeb thodi khaali hai"))
+            Regex("(?i)\\b(plan|tonight|tomorrow|saturday|friday|milte|chalte|aa ja|aaja|ghumne)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("main taan ready haan, tu time das", "plan pakka? fer taan tayyar ho ja", "haan yaar, par pehla bata khaana hai ya sirf scene hai"))
+            Regex("(?i)\\b(hungry|khana|khaana|roti|chai|coffee|cake|pizza|biryani|bhukh|food)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("khaana? main taan hamesha ready haan", "chai te pakode? bas ehhi chahiye", "agar paranthe ni hunde taan cancel"))
+            Regex("(?i)\\b(tired|sad|bore|bored|tension|pareshan|stressed|crisis|neend|dukhi)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("oye kya hoya? bol", "main sunn raha haan, poora dhyaan naal", "tension na le yaar, sab thik ho jayega"))
+            Regex("(?i)\\b(work|office|meeting|boss|deck|deadline|exam|study|client)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("oye office di baat na chhed, dimaag dukhta hai", "boss ne fer naya 'urgent' bhej diya", "deadline hai, chai hai, bas jindagi set hai"))
+            Regex("(?i)\\b(thanks|thank you|shukriya)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("bas yaar, eh taan apna hi kaam hai", "theek hai theek hai, bas yaad rakhna"))
+            Regex("(?i)\\b(money|pay|owe|paise|paisa|bill|split|treat)\\b").containsMatchIn(t) ->
+                pickFrom(listOf("kitne paise? 'rehnde yaar' na keh, main yaad rakhna", "is vaar split pakka, fer hisaab saaf"))
+            t.contains("?") -> pickFrom(listOf("pata ni yaar, par main tere naal haan", "soch ke dasna, dimaag thoda load hai", "tu bata, main kya kar sakna"))
+            else -> pickFrom(listOf("hmm, aage bol, sunn raha haan", "acha? fer?", "oye ye taan interesting scene hai", "bas kar, tu taan full drama kar raha hai"))
+        }
+        return ScriptGuard.clean(reply)
+    }
+}
+
+/** Generic OpenAI-compatible engine: OpenRouter, Groq and Gemini (OpenAI-compat endpoint) all fit. */
+class OpenAiCompatEngine(
+    private val baseUrl: String,
+    private val apiKey: String,
+    private val model: String
+) : ReplyEngine {
+    override fun generate(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String? {
+        if (baseUrl.isBlank() || model.isBlank()) return null
+        return try {
+            val url = URL(baseUrl.trimEnd('/') + "/chat/completions")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+                if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            val history = recent.takeLast(10).joinToString("\n") { m ->
+                (if (m.outgoing) "Owner" else "Friend") + ": " + m.text
+            }
+            val body = buildJsonBody(systemPrompt, incoming, history)
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.readText() ?: return null
+            if (code !in 200..299) return null
+            val root = JSONObject(text)
+            val content = root.getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").optString("content", "")
+            ScriptGuard.clean(content)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun esc(s: String): String =
+        s.replace("\\", "\\\\").replace("\"", "\\\"")
+            .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
+    private fun buildJsonBody(systemPrompt: String, incoming: String, history: String): String {
+        val user = (if (history.isNotBlank()) history + "\n" else "") + "Friend: $incoming\nOwner:"
+        return "{\"model\":\"${esc(model)}\",\"temperature\":0.85,\"max_tokens\":220," +
+            "\"messages\":[{\"role\":\"system\",\"content\":\"${esc(systemPrompt)}\"}," +
+            "{\"role\":\"user\",\"content\":\"${esc(user)}\"}]}"
+    }
+}
+
+object EngineFactory {
+    fun fromSettings(s: EngineSettings): ReplyEngine = when (s.engine) {
+        "openai" -> OpenAiCompatEngine(s.baseUrl, s.apiKey, s.model)
+        else -> MockReplyEngine()
+    }
+}

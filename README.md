@@ -27,6 +27,23 @@ bash build.sh
 
 Tap the ✳ bubble → **Twin Memory** to teach it your lines, analyse a friend’s chats, switch engines, and export/import your whole twin as JSON.
 
+## Android app (`android/`)
+
+Kotlin app (no Compose): floating bubble service, notification listener
+(WhatsApp / Instagram / Snapchat / Telegram / SMS), approval notifications,
+encrypted-by-OS on-device Twin Memory, safety gate, and a swappable reply
+engine — offline mock, or any OpenAI-compatible endpoint (OpenRouter, Groq,
+Gemini) with the API key stored only on the device.
+
+WhatsApp/Telegram/SMS use Android's direct reply when the notification exposes
+it. Instagram/Snapchat usually don't, so they run in **assist mode**: Mimic
+prepares the draft in the approval card, copies it, and opens the chat — you
+tap send. No unofficial clients, no accessibility auto-typing.
+
+Build locally with Android Studio, or let GitHub Actions build a debug APK:
+push to `main` → **Build Android APK** workflow → download the
+`mimic-jarvis-debug-apk` artifact. Unit tests run in the same workflow.
+
 ## Repo layout
 
 - `index.html` — the live prototype (GitHub Pages)

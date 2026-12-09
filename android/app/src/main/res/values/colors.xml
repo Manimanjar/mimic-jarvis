@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mimic_bg">#0B0B13</color>
+    <color name="mimic_card">#171728</color>
+    <color name="mimic_primary">#7C5CFF</color>
+    <color name="mimic_accent">#22D3EE</color>
+    <color name="mimic_text">#ECEAF6</color>
+    <color name="mimic_muted">#9D9AB5</color>
+</resources>

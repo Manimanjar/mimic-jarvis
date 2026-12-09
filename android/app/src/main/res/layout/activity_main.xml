@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mimic_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Mimic Jarvis"
+            android:textColor="@color/mimic_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:layout_marginTop="2dp"
+            android:text="Your chat twin · Punglish/Hinglish · approval-first for plans &amp; romantic drafts"
+            android:textColor="@color/mimic_muted"
+            android:textSize="13sp" />
+
+        <!-- STATUS / PERMISSIONS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SETUP &amp; HEALTH" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Checking…" android:textColor="@color/mimic_text" android:textSize="14sp" android:lineSpacingMultiplier="1.35" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnNotif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="1 · Chat access" />
+                <Button android:id="@+id/btnOverlay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="2 · Bubble" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnBattery" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="3 · Battery" />
+                <Button android:id="@+id/btnPostNotif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="4 · Alerts" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnStart" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Start bubble" android:textStyle="bold" />
+                <Button android:id="@+id/btnStop" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="Stop" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- APP MATRIX -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WHATSAPP · INSTAGRAM · SNAPCHAT" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:id="@+id/appMatrixText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.4" android:textColor="@color/mimic_text" android:textSize="13sp"
+                android:text="WhatsApp — direct reply when Android exposes it.\nInstagram — assist mode: draft ready, copy + open chat.\nSnapchat — assist mode: most notifications hide the text, so Mimic prepares the draft and opens the app.\nTelegram / SMS — direct reply when available." />
+        </LinearLayout>
+
+        <!-- APPROVALS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WAITING FOR YOUR APPROVAL" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <LinearLayout android:id="@+id/approvalsBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
+            <EditText android:id="@+id/draftEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="Edit a draft here…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <Button android:id="@+id/btnSendDraft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Send edited draft (to contact below)" />
+        </LinearLayout>
+
+        <!-- SIMULATE -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TEST THE PIPELINE" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnSimWa" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Simulate WhatsApp" />
+                <Button android:id="@+id/btnSimSnap" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="Simulate Snapchat" />
+            </LinearLayout>
+            <TextView android:id="@+id/logsText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:lineSpacingMultiplier="1.35" android:textColor="@color/mimic_muted" android:textSize="12sp" android:text="No activity yet." />
+        </LinearLayout>
+
+        <!-- ENGINE -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="REPLY ENGINE (SWAPPABLE)" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Your Behaviour Core stays the same whichever engine writes the words. Keys are stored only on this device — never commit them." android:textColor="@color/mimic_muted" android:textSize="12sp" />
+            <Spinner android:id="@+id/engineSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+            <EditText android:id="@+id/baseUrlEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Base URL · e.g. https://openrouter.ai/api/v1" android:inputType="textUri" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/modelEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Model · e.g. google/gemini-2.0-flash-001" android:inputType="text" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/apiKeyEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="API key (on-device only)" android:inputType="textPassword" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <Button android:id="@+id/btnSaveEngine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Save engine settings" />
+        </LinearLayout>
+
+        <!-- TWIN MEMORY -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TWIN MEMORY — YOUR BEHAVIOUR" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <EditText android:id="@+id/identityEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="Who I am when I talk…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/interestsEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="My interests &amp; vibe…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/examplesEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Say it like me — one of my own lines per line" android:minLines="3" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/contactNameEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Friend name for the note below" android:text="Simran" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <EditText android:id="@+id/contactNoteEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Behaviour note for this friend…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <Button android:id="@+id/btnSaveTwin" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Save twin memory" android:textStyle="bold" />
+            <Button android:id="@+id/btnExport" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Export memory (clipboard + box below)" />
+            <EditText android:id="@+id/exportEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minLines="3" android:hint="Exported JSON appears here · paste a backup here, then Import" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <Button android:id="@+id/btnImport" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Import memory from box above" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
