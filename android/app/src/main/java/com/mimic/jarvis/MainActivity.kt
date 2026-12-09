@@ -20,6 +20,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Spinner as WidgetSpinner
 import android.widget.Spinner
 import android.widget.TextView
@@ -47,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         bindTwinUi()
         bindButtons()
         applyIntentExtras(intent)
+        if (intent?.getStringExtra("open_page") == "twin") showPage(R.id.pageTwin, "Twin Memory")
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -59,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyIntentExtras(intent)
+        if (intent.getStringExtra("open_page") == "twin") showPage(R.id.pageTwin, "Twin Memory")
         refreshAll()
     }
 
@@ -192,14 +195,14 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnSimWa).setOnClickListener {
             Pipeline.handleIncoming(
-                this, AppInfo.WHATSAPP, "Simran",
-                "aaj da plan ki hai, milte hai kya?", null, null, null
+                this, AppInfo.WHATSAPP, "Test Contact",
+                "hello, aaj milte hai kya?", null, null, null
             )
             toast("WhatsApp simulation queued — watch approvals")
         }
         findViewById<Button>(R.id.btnSimSnap).setOnClickListener {
             Pipeline.handleIncoming(
-                this, AppInfo.SNAPCHAT, "Kiara",
+                this, AppInfo.SNAPCHAT, "Test Contact",
                 "[Snapchat chat] open Snapchat to read it", null, null, null
             )
             toast("Snapchat simulation queued — assist draft expected")
@@ -215,11 +218,28 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<Button>(R.id.btnDiagnostics).setOnClickListener { runDiagnostics() }
+        findViewById<Button>(R.id.btnTeach).setOnClickListener {
+            val view = findViewById<EditText>(R.id.teachEdit)
+            val text = view.text.toString().trim()
+            if (text.isBlank()) {
+                toast("Type a line like you text, or an instruction")
+            } else {
+                MemoryStore.learnFromTeach(this, text)
+                view.setText("")
+                bindTwinUi()
+                toast("Mimic learned that")
+                refreshAll()
+            }
+        }
         findViewById<EditText>(R.id.contactNameEdit).setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) loadContactFields()
         }
         findViewById<Button>(R.id.btnAnalyze).setOnClickListener {
             val key = selectedContactKey()
+            if (key.isBlank()) {
+                toast("No active contact yet — chat first, or type a friend name")
+                return@setOnClickListener
+            }
             val rawView = findViewById<EditText>(R.id.chatPasteEdit)
             val raw = rawView.text.toString().trim().ifBlank {
                 MemoryStore.recentFor(this, key, 50).joinToString("\n") { m ->
@@ -390,8 +410,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<EditText>(R.id.identityEdit).setText(mem.identity)
         findViewById<EditText>(R.id.interestsEdit).setText(mem.interests)
         findViewById<EditText>(R.id.examplesEdit).setText(mem.examples.joinToString("\n"))
-        val nameView = findViewById<EditText>(R.id.contactNameEdit)
-        val key = nameView.text.toString().trim().lowercase().ifBlank { "simran" }
+        val key = selectedContactKey()
+        bindSliders(mem.dials)
         findViewById<EditText>(R.id.contactNoteEdit).setText(mem.contactNotes[key] ?: "")
         val modeSpinner = findViewById<WidgetSpinner>(R.id.modeSpinner)
         modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modeLabels)
@@ -406,6 +426,7 @@ class MainActivity : AppCompatActivity() {
         mem.interests = findViewById<EditText>(R.id.interestsEdit).text.toString().trim()
         mem.examples = findViewById<EditText>(R.id.examplesEdit).text.toString()
             .lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+        mem.dials = dialsFromUi()
         val contact = findViewById<EditText>(R.id.contactNameEdit).text.toString().trim()
         val note = findViewById<EditText>(R.id.contactNoteEdit).text.toString().trim()
         if (contact.isNotBlank()) mem.contactNotes[contact.lowercase()] = note
@@ -428,8 +449,49 @@ class MainActivity : AppCompatActivity() {
     private val goalLabels = listOf("Just good conversation", "Reconnect / check in", "Plan a comfortable hangout (only if mutual)", "Practical / work")
     private val goalValues = listOf("chat", "reconnect", "hangout", "practical")
 
-    private fun selectedContactKey(): String =
-        findViewById<EditText>(R.id.contactNameEdit).text.toString().trim().lowercase().ifBlank { "simran" }
+    private fun selectedContactKey(): String {
+        val typed = findViewById<EditText>(R.id.contactNameEdit).text.toString().trim().lowercase()
+        if (typed.isNotBlank()) return typed
+        return MemoryStore.latestTarget(this)?.second?.lowercase() ?: ""
+    }
+
+
+    private fun bindSliders(dials: StyleDials) {
+        val rows = listOf(
+            Triple(R.id.slHumor, R.id.valHumor, dials.humor),
+            Triple(R.id.slWarmth, R.id.valWarmth, dials.warmth),
+            Triple(R.id.slChaos, R.id.valChaos, dials.chaos),
+            Triple(R.id.slEmoji, R.id.valEmoji, dials.emoji),
+            Triple(R.id.slSlang, R.id.valSlang, dials.slang),
+            Triple(R.id.slBrevity, R.id.valBrevity, dials.brevity),
+            Triple(R.id.slPunjabi, R.id.valPunjabi, dials.punjabi),
+            Triple(R.id.slHindi, R.id.valHindi, dials.hindi)
+        )
+        rows.forEach { (barId, valId, value) ->
+            val bar = findViewById<SeekBar>(barId)
+            val label = findViewById<TextView>(valId)
+            bar.progress = value
+            label.text = value.toString()
+            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    label.text = progress.toString()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+    }
+
+    private fun dialsFromUi(): StyleDials = StyleDials(
+        humor = findViewById<SeekBar>(R.id.slHumor).progress,
+        warmth = findViewById<SeekBar>(R.id.slWarmth).progress,
+        chaos = findViewById<SeekBar>(R.id.slChaos).progress,
+        emoji = findViewById<SeekBar>(R.id.slEmoji).progress,
+        slang = findViewById<SeekBar>(R.id.slSlang).progress,
+        brevity = findViewById<SeekBar>(R.id.slBrevity).progress,
+        punjabi = findViewById<SeekBar>(R.id.slPunjabi).progress,
+        hindi = findViewById<SeekBar>(R.id.slHindi).progress
+    )
 
     private fun loadContactFields() {
         val mem = MemoryStore.loadTwin(this)
@@ -495,6 +557,8 @@ class MainActivity : AppCompatActivity() {
         status.append(if (batteryOk()) "✓ Battery unrestricted" else "○ Battery — allow unrestricted or the bubble may be killed")
         status.append("\n")
         status.append(if (alertsOk()) "✓ Approval alerts" else "○ Approval alerts — tap “4 · Alerts”")
+        status.append("\n")
+        status.append(if (MemoryStore.engineEnabled(this)) "✓ Replies ON" else "○ Replies PAUSED — tap Start on the bubble")
         status.append("\n")
         status.append(if (BubbleService.isRunning) "✓ Bubble service running" else "○ Bubble service stopped — tap Start bubble")
         findViewById<TextView>(R.id.statusText).text = status.toString()

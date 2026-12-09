@@ -2,10 +2,37 @@ package com.mimic.jarvis
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BehaviorCoreTest {
+    @Test
+    fun cleanDefaultsHaveNoFakePeopleOrExamples() {
+        val mem = TwinMemory()
+        assertTrue(mem.contactNotes.isEmpty())
+        assertTrue(mem.examples.isEmpty())
+        assertTrue(mem.people.isEmpty())
+        assertFalse(mem.identity.contains("Simran"))
+        assertEquals(70, mem.dials.humor)
+        assertEquals(12, mem.dials.hindi)
+    }
+
+    @Test
+    fun editLessonExtractsShorteningPreference() {
+        val lesson = BehaviorCore.editLesson("Hello there, how are you doing today?", "oye kida?")
+        assertNotNull(lesson)
+        assertTrue(lesson!!.contains("shorter"))
+    }
+
+    @Test
+    fun learnedFingerprintAdjustsDialsGradually() {
+        val stats = TwinStats(samples = 10, words = 50, emoji = 8, slang = 7, lower = 5)
+        val out = stats.adjustedDials(StyleDials())
+        assertEquals(46, out.emoji)
+        assertEquals(49, out.brevity)
+    }
+
     @Test
     fun promptContainsIdentityContactAndRules() {
         val mem = TwinMemory()

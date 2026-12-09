@@ -89,13 +89,59 @@
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="14dp" android:text="Your behaviour lives here — model-independent. Who you are, your lines, and what Mimic learns about each friend." android:textColor="@color/mimic_muted" android:textSize="13sp" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card_bg" android:orientation="vertical" android:padding="14dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WHO I AM WHEN I TALK" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+                        <EditText android:id="@+id/teachEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="Talk to Mimic: type like you normally text, or 'never say …' / 'I like …'" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+                        <Button android:id="@+id/btnTeach" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Teach Mimic this" />
                         <EditText android:id="@+id/identityEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="Who I am when I talk…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
                         <EditText android:id="@+id/interestsEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="My interests &amp; vibe…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
                         <EditText android:id="@+id/examplesEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Say it like me — one of my own lines per line" android:minLines="3" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/card_bg" android:orientation="vertical" android:padding="14dp">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="EMOTION &amp; STYLE DIALS" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Defaults until Mimic learns you — then these adjust themselves from your own messages." android:textColor="@color/mimic_muted" android:textSize="12sp" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Humour" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valHumor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="70" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slHumor" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="70" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Warmth" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valWarmth" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="75" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slWarmth" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="75" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Chaos / unhinged" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valChaos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slChaos" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="40" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Emoji" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valEmoji" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slEmoji" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="40" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Desi slang / lowercase" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valSlang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="65" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slSlang" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="65" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Brevity (short replies)" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valBrevity" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="45" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slBrevity" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="45" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Punjabi (vs plain Hinglish)" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valPunjabi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="60" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slPunjabi" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="60" />
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Hindi sprinkle (rare)" android:textColor="@color/mimic_text" android:textSize="13sp" />
+                            <TextView android:id="@+id/valHindi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12" android:textColor="#A78BFA" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <SeekBar android:id="@+id/slHindi" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="12" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/card_bg" android:orientation="vertical" android:padding="14dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FRIEND PROFILE" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
-                        <EditText android:id="@+id/contactNameEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Friend name" android:text="Simran" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+                        <EditText android:id="@+id/contactNameEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Friend name (optional — live chats are detected automatically)" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
                         <EditText android:id="@+id/contactNoteEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Behaviour note for this friend…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Mode for this friend" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
                         <Spinner android:id="@+id/modeSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -161,7 +207,7 @@
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/card_bg" android:orientation="vertical" android:padding="14dp">
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ABOUT THIS BUILD" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
-                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.45" android:text="Mimic Jarvis v0.2.0 · text-only assistant · romanized Punglish/Hinglish · Twin Memory stays on-device and exportable · plans &amp; romantic drafts need your approval · serious topics always hand back to you." android:textColor="@color/mimic_muted" android:textSize="12sp" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.45" android:text="Mimic Jarvis v0.3.0 · text-only assistant · romanized Punglish/Hinglish · Twin Memory stays on-device and exportable · plans &amp; romantic drafts need your approval · serious topics always hand back to you." android:textColor="@color/mimic_muted" android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
             </ScrollView>

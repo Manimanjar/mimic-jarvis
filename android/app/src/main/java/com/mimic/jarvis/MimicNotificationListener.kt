@@ -48,7 +48,7 @@ class MimicNotificationListener : NotificationListenerService() {
         var text = textFromStyle ?: bigText ?: plainText ?: ""
         var contact = senderFromStyle ?: title
 
-        // Snapchat usually hides the message body: "Kiara sent you a chat".
+        // Snapchat usually hides the message body: "X sent you a chat".
         if (pkg == AppInfo.SNAPCHAT && text.matches(Regex("(?i).*sent you a (chat|snap).*", RegexOption.DOT_MATCHES_ALL))) {
             val who = text.substringBefore(" sent", text).trim()
             if (who.isNotBlank() && who.length < 40) contact = who

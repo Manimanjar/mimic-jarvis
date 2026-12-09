@@ -18,27 +18,57 @@ data class TwinStats(
     var emoji: Int = 0,
     var slang: Int = 0,
     var lower: Int = 0
+) {
+    /** Gently move dials toward the owner's observed fingerprint. */
+    fun adjustedDials(cur: StyleDials): StyleDials {
+        if (samples < 3) return cur
+        fun move(from: Int, target: Int): Int =
+            (from + ((target - from) * 0.15f).toInt()).coerceIn(0, 100)
+        val avgWords = words / samples
+        val brevityTarget = when {
+            avgWords <= 7 -> 75
+            avgWords >= 18 -> 25
+            else -> 45
+        }
+        return StyleDials(
+            humor = cur.humor,
+            warmth = cur.warmth,
+            chaos = cur.chaos,
+            emoji = move(cur.emoji, emoji * 100 / samples),
+            slang = move(cur.slang, (slang + lower) * 50 / samples),
+            brevity = move(cur.brevity, brevityTarget),
+            punjabi = cur.punjabi,
+            hindi = cur.hindi
+        )
+    }
+}
+
+data class StyleDials(
+    var humor: Int = 70,
+    var warmth: Int = 75,
+    var chaos: Int = 40,
+    var emoji: Int = 40,
+    var slang: Int = 65,
+    var brevity: Int = 45,
+    var punjabi: Int = 60,
+    var hindi: Int = 12
 )
 
 data class TwinMemory(
-    var identity: String = "casual desi friend — short replies, funny, full effort for close friends, respectful with elders",
-    var interests: String = "cricket, music, food, travel, memes",
-    var examples: MutableList<String> = mutableListOf("oye fer?", "haan yaar, done.", "screenshot bhej", "tu tension na le"),
-    var contactNotes: MutableMap<String, String> = mutableMapOf(
-        "simran" to "best friend · roast + meme tone ok · never formal English",
-        "garry" to "work friend · short + practical · deadline mode",
-        "mehak" to "sweet friend · warm + teasing · decisive on small choices",
-        "kiara" to "Snapchat friend · playful, short texts · assist mode",
-        "mummy" to "respectful · no slang, no roast · caring close"
-    ),
+    var identity: String = "friendly and natural. Mirror the other person's language, tone, humour and message length. Reply in romanized Hinglish/Punglish when they use it, plain English when they use English. Short, human texts.",
+    var interests: String = "",
+    var examples: MutableList<String> = mutableListOf(),
+    var contactNotes: MutableMap<String, String> = mutableMapOf(),
     var contactModes: MutableMap<String, String> = mutableMapOf(),
     var people: MutableMap<String, PersonProfileMemory> = mutableMapOf(),
     var stats: TwinStats = TwinStats(),
+    var dials: StyleDials = StyleDials(),
+    var lessons: MutableList<String> = mutableListOf(),
     var rules: MutableList<String> = mutableListOf(
-        "Reply romanized only. Punjabi/Hinglish first, Hindi rare. Never Gurmukhi or Devanagari script.",
-        "Short casual messages, often split into 2 bubbles. Lowercase is fine.",
+        "Match the contact's language and script. If they write romanized Hinglish/Punglish, reply romanized only (no Gurmukhi/Devanagari unless they use it). Hindi rare unless they use Hindi.",
+        "Short casual messages, often split into 2 bubbles. Lowercase is fine when the owner or contact uses it.",
         "Never auto-reply to OTP, banking, or emergency topics — hand the chat back to the owner.",
-        "Spicy means flirty / roast / meme tone with close friends only. No explicit content."
+        "Spicy means flirty / roast / meme tone only when the conversation is already there. No explicit content, no pressure."
     )
 )
 
@@ -71,10 +101,10 @@ data class Approval(
 object MemoryStore {
     private const val TWIN_PREFS = "twin_memory"
     private const val DATA_PREFS = "mimic_data"
-    private const val TWIN_KEY = "pack_v1"
-    private const val CHAT_KEY = "chats_v1"
-    private const val APPROVALS_KEY = "approvals_v1"
-    private const val LOGS_KEY = "logs_v1"
+    private const val TWIN_KEY = "pack_v2"
+    private const val CHAT_KEY = "chats_v2"
+    private const val APPROVALS_KEY = "approvals_v2"
+    private const val LOGS_KEY = "logs_v2"
 
     // ---------- twin memory ----------
     @Synchronized
@@ -120,6 +150,12 @@ object MemoryStore {
             people.put(k.lowercase(), po)
         }
         o.put("people", people)
+        val d = JSONObject()
+        d.put("humor", mem.dials.humor); d.put("warmth", mem.dials.warmth); d.put("chaos", mem.dials.chaos)
+        d.put("emoji", mem.dials.emoji); d.put("slang", mem.dials.slang); d.put("brevity", mem.dials.brevity)
+        d.put("punjabi", mem.dials.punjabi); d.put("hindi", mem.dials.hindi)
+        o.put("dials", d)
+        o.put("lessons", JSONArray(mem.lessons))
         o.put("rules", JSONArray(mem.rules))
         return o
     }
@@ -179,6 +215,25 @@ object MemoryStore {
             }
             mem.people = map
         }
+        val dialsObj = o.optJSONObject("dials")
+        if (dialsObj != null) {
+            mem.dials = StyleDials(
+                humor = dialsObj.optInt("humor", mem.dials.humor),
+                warmth = dialsObj.optInt("warmth", mem.dials.warmth),
+                chaos = dialsObj.optInt("chaos", mem.dials.chaos),
+                emoji = dialsObj.optInt("emoji", mem.dials.emoji),
+                slang = dialsObj.optInt("slang", mem.dials.slang),
+                brevity = dialsObj.optInt("brevity", mem.dials.brevity),
+                punjabi = dialsObj.optInt("punjabi", mem.dials.punjabi),
+                hindi = dialsObj.optInt("hindi", mem.dials.hindi)
+            )
+        }
+        val lessonsArr = o.optJSONArray("lessons")
+        if (lessonsArr != null) {
+            val list = mutableListOf<String>()
+            for (i in 0 until lessonsArr.length()) list += lessonsArr.optString(i)
+            mem.lessons = list
+        }
         val rules = o.optJSONArray("rules")
         if (rules != null) {
             val list = mutableListOf<String>()
@@ -216,7 +271,127 @@ object MemoryStore {
         if (text.any { it.code in 0x1F300..0x1FAFF || it.code in 0x2600..0x27BF }) st.emoji++
         if (Regex("(?i)\\b(oye|yaar|fer|haan|hor|bas|kya|chal|bilkul|veere|kida)\\b").containsMatchIn(text)) st.slang++
         if (text.trim().firstOrNull()?.isLowerCase() == true) st.lower++
+        mem.dials = st.adjustedDials(mem.dials)
         saveTwin(ctx, mem)
+    }
+
+    /** Owner talking to Mimic directly: style lines become examples; instructions become rules/facts. */
+    @Synchronized
+    fun learnFromTeach(ctx: Context, text: String) {
+        val t = text.trim()
+        if (t.isBlank()) return
+        val mem = loadTwin(ctx)
+        val low = t.lowercase()
+        when {
+            low.contains("never") || low.contains("don't say") || low.contains("dont say") || low.contains("stop saying") -> {
+                if (!mem.rules.contains(t) && mem.rules.size < 40) mem.rules.add(0, t)
+            }
+            low.startsWith("i like") || low.startsWith("i love") || low.startsWith("i hate") ||
+                low.startsWith("my favourite") || low.startsWith("my favorite") || low.startsWith("i am") || low.startsWith("i'm") -> {
+                if (!mem.interests.contains(t)) {
+                    mem.interests = (mem.interests + " · " + t).trim(' ', '·').take(600)
+                }
+                if (!mem.lessons.contains("Owner fact: $t")) mem.lessons.add("Owner fact: $t")
+            }
+            else -> {
+                val st = mem.stats
+                st.samples++
+                st.words += t.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+                if (t.any { it.code in 0x1F300..0x1FAFF || it.code in 0x2600..0x27BF }) st.emoji++
+                if (Regex("(?i)\\b(oye|yaar|fer|haan|hor|bas|kya|chal|bilkul|veere|kida)\\b").containsMatchIn(t)) st.slang++
+                if (t.firstOrNull()?.isLowerCase() == true) st.lower++
+                mem.dials = st.adjustedDials(mem.dials)
+                if (t.length in 2..140 && !mem.examples.contains(t)) {
+                    mem.examples.add(t)
+                    if (mem.examples.size > 40) mem.examples = mem.examples.takeLast(40).toMutableList()
+                }
+            }
+        }
+        saveTwin(ctx, mem)
+    }
+
+    /** An unchanged approved draft is an endorsed style sample. */
+    @Synchronized
+    fun recordAcceptedDraft(ctx: Context, draft: String) {
+        val t = draft.trim()
+        if (t.isBlank()) return
+        val mem = loadTwin(ctx)
+        val st = mem.stats
+        st.samples++
+        st.words += t.split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        mem.dials = st.adjustedDials(mem.dials)
+        if (t.length in 2..140 && !mem.examples.contains(t)) {
+            mem.examples.add(t)
+            if (mem.examples.size > 40) mem.examples = mem.examples.takeLast(40).toMutableList()
+        }
+        saveTwin(ctx, mem)
+    }
+
+    fun setPendingEdit(ctx: Context, contact: String, draft: String) {
+        ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("pending_edit_contact", contact)
+            .putString("pending_edit_draft", draft)
+            .apply()
+    }
+
+    fun pendingEdit(ctx: Context): Pair<String, String>? {
+        val p = ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE)
+        val c = p.getString("pending_edit_contact", null) ?: return null
+        val d = p.getString("pending_edit_draft", "") ?: ""
+        return c to d
+    }
+
+    fun clearPendingEdit(ctx: Context) {
+        ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE).edit()
+            .remove("pending_edit_contact").remove("pending_edit_draft").apply()
+    }
+
+    /** Turn an owner edit into a stored lesson + style example. */
+    @Synchronized
+    fun recordEditLesson(ctx: Context, contact: String, original: String, edited: String) {
+        val lesson = BehaviorCore.editLesson(original, edited) ?: return
+        val mem = loadTwin(ctx)
+        if (!mem.lessons.contains(lesson)) mem.lessons.add(lesson)
+        if (mem.lessons.size > 30) mem.lessons = mem.lessons.takeLast(30).toMutableList()
+        val t = edited.trim()
+        if (t.length in 2..140 && !mem.examples.contains(t)) {
+            mem.examples.add(t)
+            if (mem.examples.size > 40) mem.examples = mem.examples.takeLast(40).toMutableList()
+        }
+        saveTwin(ctx, mem)
+    }
+
+    fun savePersonProfile(ctx: Context, contact: String, profile: TopicAnalyzer.Profile, goal: String) {
+        val mem = loadTwin(ctx)
+        val existing = mem.people[contact.lowercase()]
+        mem.people[contact.lowercase()] = PersonProfileMemory(
+            goal = goal.ifBlank { existing?.goal ?: "chat" },
+            topics = profile.topics.toMutableList(),
+            likes = profile.likes.toMutableList(),
+            dislikes = profile.dislikes.toMutableList(),
+            summary = profile.summary
+        )
+        saveTwin(ctx, mem)
+    }
+
+    fun trustContact(ctx: Context, contact: String) {
+        if (contact.isBlank()) return
+        val mem = loadTwin(ctx)
+        mem.contactModes[contact.lowercase()] = "auto"
+        saveTwin(ctx, mem)
+    }
+
+    fun engineEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE).getBoolean("engine_enabled", true)
+
+    fun setEngineEnabled(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("engine_enabled", on).apply()
+    }
+
+    fun latestTarget(ctx: Context): Pair<String, String>? {
+        val last = loadChats(ctx).lastOrNull { !it.outgoing } ?: return null
+        return last.pkg to last.contact
     }
 
     // ---------- engine settings (device-local, never exported) ----------

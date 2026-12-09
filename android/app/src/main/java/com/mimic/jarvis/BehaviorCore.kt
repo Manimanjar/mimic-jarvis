@@ -97,6 +97,27 @@ object TopicAnalyzer {
 }
 
 object BehaviorCore {
+
+    /** Pure lesson extraction from a draft -> owner edit. Unit-tested. */
+    fun editLesson(original: String, edited: String): String? {
+        val o = original.trim(); val e = edited.trim()
+        if (o.isBlank() || e.isBlank() || o.equals(e, ignoreCase = true)) return null
+        val ow = o.split(Regex("\\s+")).size
+        val ew = e.split(Regex("\\s+")).size
+        val jokes = mutableListOf<String>()
+        if (ew < ow) jokes += "prefers shorter replies (draft $ow words -> sent $ew)"
+        if (ew > ow + 3) jokes += "likes fuller replies than drafts ($ow -> $ew words)"
+        if (e.firstOrNull()?.isLowerCase() == true && o.firstOrNull()?.isUpperCase() == true) jokes += "prefers lowercase starts"
+        val emojiRe = Regex("[\u2600-\u27BF\uD83C-\uDFFF]")
+        val oEm = emojiRe.containsMatchIn(o); val eEm = emojiRe.containsMatchIn(e)
+        if (!oEm && eEm) jokes += "adds emoji where drafts had none"
+        if (oEm && !eEm) jokes += "drops emoji from drafts"
+        val slang = Regex("(?i)\\b(oye|yaar|fer|haan|hor|bas|kya|chal|bilkul|veere|kida)\\b")
+        if (!slang.containsMatchIn(o) && slang.containsMatchIn(e)) jokes += "adds desi slang/flavour"
+        if (jokes.isEmpty()) jokes += "rewrites drafts in own words"
+        return "Owner edit lesson: " + jokes.joinToString("; ")
+    }
+
     fun buildPrompt(
         memory: TwinMemory,
         contact: String,
@@ -119,6 +140,12 @@ object BehaviorCore {
         if (st.samples > 0) {
             val avg = st.words / st.samples
             lines += "Owner typing fingerprint from ${st.samples} own messages: avg $avg words/msg, desi slang in ${st.slang * 100 / st.samples}%, emoji in ${st.emoji * 100 / st.samples}%, lowercase starts ${st.lower * 100 / st.samples}%. Match it."
+        }
+        val d = memory.dials
+        lines += "Style dials (self-adjusting): humour ${d.humor}/100, warmth ${d.warmth}/100, chaos ${d.chaos}/100, emoji ${d.emoji}/100, slang ${d.slang}/100, brevity ${d.brevity}/100, punjabi ${d.punjabi}/100, hindi-rare ${d.hindi}/100."
+        if (memory.lessons.isNotEmpty()) {
+            lines += "Learned from the owner's own behaviour:"
+            memory.lessons.takeLast(10).forEach { lines += "- $it" }
         }
         if (memory.examples.isNotEmpty()) {
             lines += "Write exactly like these owner lines:"

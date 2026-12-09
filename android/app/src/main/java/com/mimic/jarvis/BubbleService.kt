@@ -17,6 +17,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.provider.Settings
+import android.widget.Button
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +27,8 @@ class BubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var bubbleView: View? = null
     private var badgeView: TextView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var panelView: View? = null
     private var updateReceiver: android.content.BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -46,6 +50,10 @@ class BubbleService : Service() {
     override fun onDestroy() {
         try {
             updateReceiver?.let { unregisterReceiver(it) }
+        } catch (_: Exception) {
+        }
+        try {
+            panelView?.let { windowManager?.removeView(it) }
         } catch (_: Exception) {
         }
         try {
@@ -98,6 +106,7 @@ class BubbleService : Service() {
             x = 24
             y = 320
         }
+        bubbleParams = params
         badgeView = view.findViewById(R.id.bubble_badge)
         var downX = 0f
         var downY = 0f
@@ -127,12 +136,14 @@ class BubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     val moved = kotlin.math.abs(event.rawX - downX) > 10 || kotlin.math.abs(event.rawY - downY) > 10
-                    val quick = System.currentTimeMillis() - downTime < 350
-                    if (!moved && quick) {
+                    val heldMs = System.currentTimeMillis() - downTime
+                    if (!moved && heldMs >= 600) {
                         val intent = Intent(this, MainActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                         }
                         startActivity(intent)
+                    } else if (!moved && heldMs < 350) {
+                        togglePanel()
                     }
                     true
                 }
@@ -151,6 +162,7 @@ class BubbleService : Service() {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 refreshBadge()
+                refreshPanel()
             }
         }
         updateReceiver = receiver
@@ -179,6 +191,109 @@ class BubbleService : Service() {
             text = count.toString()
             visibility = if (count > 0) View.VISIBLE else View.GONE
         }
+    }
+
+
+    private fun togglePanel() {
+        if (panelView != null) closePanel() else openPanel()
+    }
+
+    private fun openPanel() {
+        if (panelView != null) return
+        val wm = windowManager ?: return
+        val view = LayoutInflater.from(this).inflate(R.layout.bubble_panel, null)
+        val density = resources.displayMetrics.density
+        val widthPx = (300 * density).toInt()
+        val bp = bubbleParams
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = ((bp?.x ?: 24)).coerceIn(8, (resources.displayMetrics.widthPixels - widthPx - 8).coerceAtLeast(8))
+            y = ((bp?.y ?: 320) + (76 * density).toInt()).coerceAtLeast(8)
+        }
+        view.findViewById<Button>(R.id.panelToggle).setOnClickListener {
+            val next = !MemoryStore.engineEnabled(this)
+            MemoryStore.setEngineEnabled(this, next)
+            if (next) {
+                MemoryStore.latestTarget(this)?.let { (_, contact) ->
+                    MemoryStore.trustContact(this, contact)
+                    MemoryStore.appendLog(this, "replies started for current target $contact")
+                }
+            } else {
+                MemoryStore.appendLog(this, "replies paused from bubble panel")
+            }
+            Pipeline.notifyUi(this)
+            refreshPanel()
+        }
+        view.findViewById<Button>(R.id.panelLearn).setOnClickListener {
+            val target = MemoryStore.latestTarget(this)
+            if (target == null) {
+                android.widget.Toast.makeText(this, "No active chat captured yet", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                val (pkg, contact) = target
+                val incoming = MemoryStore.recentFor(this, contact, 50).filter { !it.outgoing }.map { it.text }
+                val profile = TopicAnalyzer.analyze(incoming)
+                val goal = MemoryStore.loadTwin(this).people[contact.lowercase()]?.goal ?: "chat"
+                MemoryStore.savePersonProfile(this, contact, profile, goal)
+                MemoryStore.appendLog(this, "learned profile for $contact from captured chats")
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra("edit_contact", contact)
+                    putExtra("open_page", "twin")
+                }
+                closePanel()
+                startActivity(intent)
+            }
+        }
+        view.findViewById<Button>(R.id.panelOpen).setOnClickListener {
+            closePanel()
+            val intent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            startActivity(intent)
+        }
+        view.findViewById<Button>(R.id.panelClose).setOnClickListener { closePanel() }
+        try {
+            wm.addView(view, params)
+            panelView = view
+            refreshPanel()
+        } catch (_: Exception) {
+            panelView = null
+        }
+    }
+
+    private fun closePanel() {
+        try {
+            panelView?.let { windowManager?.removeView(it) }
+        } catch (_: Exception) {
+        }
+        panelView = null
+    }
+
+    private fun refreshPanel() {
+        val panel = panelView ?: return
+        val enabled = MemoryStore.engineEnabled(this)
+        val approvals = try { MemoryStore.loadApprovals(this).size } catch (_: Exception) { 0 }
+        val listenerOn = try {
+            Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
+        } catch (_: Exception) {
+            false
+        }
+        panel.findViewById<TextView>(R.id.panelStatus).text =
+            "Replies: ${if (enabled) "ON" else "PAUSED"} · approvals: $approvals · chat access: ${if (listenerOn) "on" else "off"}"
+        val target = MemoryStore.latestTarget(this)
+        panel.findViewById<TextView>(R.id.panelTarget).text = if (target != null) {
+            "Target: ${AppInfo.label(target.first)} · ${target.second}"
+        } else {
+            "No active chat yet — message yourself on WhatsApp/Instagram/Snapchat and Mimic will detect it here."
+        }
+        panel.findViewById<Button>(R.id.panelToggle).text =
+            if (enabled) "Pause replies" else "Start replies"
     }
 
     companion object {

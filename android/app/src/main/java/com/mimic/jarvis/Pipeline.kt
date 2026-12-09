@@ -88,6 +88,11 @@ object Pipeline {
         MemoryStore.appendChat(ctx, ChatMessage(pkg, contact, text, outgoing = false))
         Thread {
             try {
+                if (!MemoryStore.engineEnabled(ctx)) {
+                    log(ctx, "paused — captured ${AppInfo.label(pkg)} message from $contact, no reply")
+                    notifyUi(ctx)
+                    return@Thread
+                }
                 val memory = MemoryStore.loadTwin(ctx)
                 val mode = contactMode(memory, contact)
                 if (mode == "off") {
@@ -168,6 +173,7 @@ object Pipeline {
         if (a.draft.isNotBlank()) {
             if (sendNow(ctx, a.pkg, a.contact, a.draft)) {
                 MemoryStore.appendChat(ctx, ChatMessage(a.pkg, a.contact, a.draft, outgoing = true))
+                MemoryStore.recordAcceptedDraft(ctx, a.draft)
             }
         }
         log(ctx, "approved draft for ${a.contact}")
@@ -194,6 +200,7 @@ object Pipeline {
         list.remove(a)
         MemoryStore.saveApprovals(ctx, list)
         cancelApprovalNotification(ctx, a)
+        MemoryStore.setPendingEdit(ctx, a.contact, a.draft)
         notifyUi(ctx)
         log(ctx, "editing draft for ${a.contact}")
         return Intent(ctx, MainActivity::class.java).apply {
@@ -211,6 +218,11 @@ object Pipeline {
         val pkg = pending?.pkg ?: AppInfo.WHATSAPP
         synchronized(sendTokens) { sendTokens[key(pkg, contact)] = UUID.randomUUID().toString() }
         MemoryStore.learnFromUser(ctx, trimmed)
+        val pending = MemoryStore.pendingEdit(ctx)
+        if (pending != null && pending.first.equals(contact, ignoreCase = true)) {
+            MemoryStore.recordEditLesson(ctx, contact, pending.second, trimmed)
+            MemoryStore.clearPendingEdit(ctx)
+        }
         if (pending != null) sendNow(ctx, pkg, contact, trimmed) else copyToClipboard(ctx, trimmed)
         MemoryStore.appendChat(ctx, ChatMessage(pkg, contact, trimmed, outgoing = true))
         log(ctx, "you sent a message to $contact")
