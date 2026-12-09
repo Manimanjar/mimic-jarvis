@@ -1,0 +1,238 @@
+<body>
+<div class="stage">
+  <div class="stagehead"><span class="dot"></span>Mimic · live prototype</div>
+  <div class="phone" id="phone">
+    <div class="statusbar">
+      <span id="clock">9:41</span>
+      <div class="right">
+        <div class="sig"><i></i><i></i><i></i><i></i></div>
+        <span>5G</span>
+        <div class="bat"></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <!-- ============ LIST ============ -->
+      <section class="view" id="listView">
+        <div class="appbar">
+          <div class="brandrow">
+            <div class="logo">M</div>
+            <div>
+              <h1>Mimic</h1>
+              <p>replies in your voice</p>
+            </div>
+          </div>
+          <span class="pill" id="autoPill">auto · on</span>
+        </div>
+        <div class="chatlist" id="chatList"><div class="bootmsg">chats khul rahe ne…</div></div>
+        <div class="footNote">bubble nu drag kar · tap kar settings layi</div>
+      </section>
+
+      <!-- ============ CHAT ============ -->
+      <section class="view" id="chatView">
+        <div class="chatbar">
+          <button class="backbtn" id="backBtn">‹</button>
+          <div class="avatar" id="chatAvatar">M</div>
+          <div class="who">
+            <strong id="chatName">Maya</strong>
+            <span id="chatStatus">online</span>
+          </div>
+          <button class="aibtn" id="chatAuto">Mimic on</button>
+        </div>
+        <div class="messages" id="messages"></div>
+        <div class="composer">
+          <input id="composer" placeholder="jump in…" autocomplete="off">
+          <button class="sendbtn" id="sendBtn">↑</button>
+        </div>
+      </section>
+
+      <div class="toasts" id="toasts"></div>
+      <div class="approvals" id="approvals"></div>
+    </div>
+
+    <!-- floating bubble -->
+    <button class="bubble" id="bubble" aria-label="Mimic">
+      <span class="glyph">✳</span>
+      <span class="count" id="bubbleCount">0</span>
+    </button>
+
+    <!-- panel -->
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet">
+      <div class="grab"></div>
+      <div class="sheethead">
+        <div class="orb">✳</div>
+        <div style="min-width:0;flex:1">
+          <strong>Mimic</strong>
+          <div class="muted" id="sheetStatus">running on 3 chats</div>
+        </div>
+        <button class="closebtn" id="closeSheet">✕</button>
+      </div>
+
+      <div class="tabs">
+        <button data-tab="live" class="on">Live</button>
+        <button data-tab="brain">Personality</button>
+        <button data-tab="twin">Twin Memory</button>
+        <button data-tab="rules">Rules</button>
+      </div>
+
+      <div class="panes">
+        <!-- LIVE -->
+        <div class="pane on" id="tab-live">
+          <div class="bigrow">
+            <div>
+              <div class="bigtitle">Auto-pilot</div>
+              <div class="muted" style="font-size:11px;color:#9d9ab5" id="autoSub">replying as you · human-style</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="autoSwitch" checked><span></span></label>
+          </div>
+
+          <div class="statrow">
+            <div class="stat"><b id="statChats">3</b><span>chats on</span></div>
+            <div class="stat"><b id="statReplies">0</b><span>sent</span></div>
+            <div class="stat"><b id="statTime">—</b><span>avg delay</span></div>
+          </div>
+
+          <div class="sectitle">Per chat</div>
+          <div id="contactToggles"></div>
+
+          <div class="sectitle">Recent activity</div>
+          <div class="activity" id="activity"></div>
+
+          <div style="margin-top:16px">
+            <button class="ghostbtn" id="nudge">Nudge a friend → watch it reply</button>
+          </div>
+          <p class="note">Prototype only · nothing leaves this screen</p>
+        </div>
+
+        <!-- BRAIN -->
+        <div class="pane" id="tab-brain">
+          <div class="presets" id="presets">
+            <button class="preset on" data-preset="hinglish">Hinglish</button>
+            <button class="preset" data-preset="pind">Pind core</button>
+            <button class="preset" data-preset="polite">Polite ji</button>
+            <button class="preset" data-preset="soft">Soft</button>
+          </div>
+
+          <div class="slider"><div class="sl"><span>Punjabi</span><b id="v-punjabi">60</b></div>
+            <input type="range" min="0" max="100" value="60" data-k="punjabi"></div>
+          <div class="slider"><div class="sl"><span>Hindi (rare)</span><b id="v-hindi">12</b></div>
+            <input type="range" min="0" max="100" value="12" data-k="hindi"></div>
+          <div class="slider"><div class="sl"><span>Humour</span><b id="v-humor">72</b></div>
+            <input type="range" min="0" max="100" value="72" data-k="humor"></div>
+          <div class="slider"><div class="sl"><span>Warmth</span><b id="v-warmth">80</b></div>
+            <input type="range" min="0" max="100" value="80" data-k="warmth"></div>
+          <div class="slider"><div class="sl"><span>Chaos</span><b id="v-chaos">40</b></div>
+            <input type="range" min="0" max="100" value="40" data-k="chaos"></div>
+          <div class="slider"><div class="sl"><span>Emoji</span><b id="v-emoji">42</b></div>
+            <input type="range" min="0" max="100" value="42" data-k="emoji"></div>
+          <div class="slider"><div class="sl"><span>Desi slang</span><b id="v-slang">75</b></div>
+            <input type="range" min="0" max="100" value="75" data-k="slang"></div>
+          <div class="slider"><div class="sl"><span>Brevity</span><b id="v-brevity">45</b></div>
+            <input type="range" min="0" max="100" value="45" data-k="brevity"></div>
+
+          <p class="note" style="text-align:left;margin-top:6px">
+            Romanized only — it should never type Gurmukhi or Devanagari. In the real build these dials become the system prompt.
+          </p>
+        </div>
+
+        <!-- TWIN MEMORY -->
+        <div class="pane" id="tab-twin">
+          <span class="memlabel" style="margin-top:2px">Reply engine (swap anytime)</span>
+          <select class="minsel" id="engineSel">
+            <option value="mock">Prototype · offline mock</option>
+            <option value="gemini-free">Free · Gemini Flash</option>
+            <option value="groq-free">Free · Groq (Llama / Qwen)</option>
+            <option value="openrouter-free">Free · OpenRouter</option>
+            <option value="local">Local · on-phone model</option>
+            <option value="cheap-paid">Cheap paid · GPT-4o-mini (backup)</option>
+          </select>
+          <div style="margin-top:9px"><span class="enginechip" id="engineChip">✳ engine: mock · voice: your twin memory</span></div>
+
+          <span class="memlabel">Who I am when I talk</span>
+          <textarea class="memarea" id="memIdentity" rows="2"></textarea>
+
+          <span class="memlabel">My interests &amp; vibe</span>
+          <textarea class="memarea" id="memInterests" rows="2"></textarea>
+
+          <span class="memlabel">Say it like me — my own lines</span>
+          <div class="memrow">
+            <input class="meminput" id="exInput" placeholder="type a line exactly like you wrap…" autocomplete="off">
+            <button id="exAdd">+ Add</button>
+          </div>
+          <div class="exlist" id="exList"></div>
+
+          <span class="memlabel">Memory for one friend</span>
+          <select class="minsel" id="memContact">
+            <option value="simran">Simran</option>
+            <option value="garry">Garry</option>
+            <option value="mehak">Mehak</option>
+            <option value="mummy">Mummy</option>
+          </select>
+          <textarea class="memarea" id="memContactNote" rows="2" style="margin-top:8px" placeholder="e.g. roast ok, no formal English, flirty-meme tone only…"></textarea>
+
+          <span class="memlabel">Person understanding — from your past chats</span>
+          <select class="minsel" id="personGoal">
+            <option value="chat">Goal: just good conversation</option>
+            <option value="hangout">Goal: plan a comfortable hangout (only if mutual)</option>
+            <option value="reconnect">Goal: reconnect / check in</option>
+            <option value="practical">Goal: practical / work</option>
+          </select>
+          <textarea class="memarea" id="chatPaste" rows="3" style="margin-top:8px" placeholder="Paste previous chat lines — e.g. Her: … / You: … — blank = Mimic analyses the seeded chat."></textarea>
+          <button class="ghostbtn" id="analyzeChat" style="margin-top:8px;width:100%">Analyse this person's chats</button>
+          <div class="promptbox" id="personProfile" style="background:#0d0d18;color:#d6d3ea;font-family:inherit;font-size:12px">No profile yet.</div>
+
+          <span class="memlabel">Learned from your own replies</span>
+          <div class="twinstats">
+            <div class="stat"><b id="twSamples">0</b><span>your msgs</span></div>
+            <div class="stat"><b id="twAvgLen">—</b><span>avg words</span></div>
+            <div class="stat"><b id="twSlang">—</b><span>desi words</span></div>
+          </div>
+          <p class="note" style="text-align:left">Jump into any chat and type like yourself — Mimic quietly learns your length, slang, emoji and tone from your own messages.</p>
+
+          <span class="memlabel">Behaviour core — this is what travels to any model</span>
+          <div class="promptbox" id="promptPreview"></div>
+
+          <span class="memlabel">Move my memory anywhere</span>
+          <div class="memrow">
+            <button class="ghostbtn" id="memExport" style="flex:1">Export memory</button>
+            <button class="ghostbtn" id="memImportBtn" style="flex:1">Import memory</button>
+          </div>
+          <textarea class="memjson" id="memJson" rows="3" style="margin-top:8px" placeholder="Exported twin memory JSON will appear here. Paste a backup here, then tap Import."></textarea>
+          <div class="savednote" id="memSaved">saved on this device</div>
+        </div>
+
+        <!-- RULES -->
+        <div class="pane" id="tab-rules">
+          <div class="rule">
+            <div class="rt"><b>Approval for plans / romantic drafts</b><span>Jarvis shows a notification card instead of sending. You approve, edit, or dismiss.</span></div>
+            <label class="switch"><input type="checkbox" id="rApproval" checked><span></span></label>
+          </div>
+          <div class="rule">
+            <div class="rt"><b>Sign replies as AI</b><span>Adds “(ai)” at the end. Honest, slightly less magic.</span></div>
+            <label class="switch"><input type="checkbox" id="rDisclose"><span></span></label>
+          </div>
+          <div class="rule">
+            <div class="rt"><b>Quiet hours</b><span>No takeover 11pm–8am. It sleeps like a person.</span></div>
+            <label class="switch"><input type="checkbox" id="rQuiet"><span></span></label>
+          </div>
+          <div class="rule">
+            <div class="rt"><b>Step back on serious topics</b><span>If a friend brings up something heavy, it hands the chat to you.</span></div>
+            <label class="switch"><input type="checkbox" id="rSensitive" checked><span></span></label>
+          </div>
+          <div class="rule" style="border-bottom:0">
+            <div class="rt"><b>Never auto-reply to family</b><span>Mummy will know. Mummy always knows.</span></div>
+            <label class="switch"><input type="checkbox" id="rFamily"><span></span></label>
+          </div>
+
+          <div class="warnbox">
+            Full-auto + no disclosure is the version that ruins friendships. The prototype ships with
+            the “step back” safety net on: real conversations that matter get handed back to you.
+          </div>
+
+          <button class="ghostbtn" id="testHandoff" style="margin-top:14px">Try a serious message →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
