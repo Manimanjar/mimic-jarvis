@@ -84,10 +84,26 @@ class OpenAiCompatEngine(
     private val apiKey: String,
     private val model: String
 ) : ReplyEngine {
+
+    @Volatile var lastError: String? = null
+        private set
+
+    companion object {
+        fun endpointFor(rawBaseUrl: String): String {
+            var u = rawBaseUrl.trim().trimEnd('/')
+            if (u.endsWith("/chat/completions")) u = u.removeSuffix("/chat/completions")
+            return "$u/chat/completions"
+        }
+    }
+
     override fun generate(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String? {
-        if (baseUrl.isBlank() || model.isBlank()) return null
+        lastError = null
+        if (baseUrl.isBlank() || model.isBlank()) {
+            lastError = "base URL or model is blank"
+            return null
+        }
         return try {
-            val url = URL(baseUrl.trimEnd('/') + "/chat/completions")
+            val url = URL(endpointFor(baseUrl))
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15_000
@@ -95,6 +111,8 @@ class OpenAiCompatEngine(
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
+                setRequestProperty("X-Title", "Mimic Jarvis")
+                setRequestProperty("HTTP-Referer", "https://github.com/Manimanjar/mimic-jarvis")
                 if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
             }
             val history = recent.takeLast(10).joinToString("\n") { m ->
@@ -104,13 +122,20 @@ class OpenAiCompatEngine(
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.readText() ?: return null
-            if (code !in 200..299) return null
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val safeBody = if (apiKey.isNotBlank()) text.replace(apiKey, "[redacted]") else text
+                lastError = "HTTP $code: " + safeBody.take(180).replace("\n", " ")
+                return null
+            }
             val root = JSONObject(text)
             val content = root.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content", "")
-            ScriptGuard.clean(content)
-        } catch (_: Exception) {
+            val cleaned = ScriptGuard.clean(content)
+            if (cleaned == null) lastError = "empty or non-roman script response"
+            cleaned
+        } catch (e: Exception) {
+            lastError = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(180)
             null
         }
     }

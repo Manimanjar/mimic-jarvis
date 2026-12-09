@@ -240,6 +240,7 @@ class MainActivity : AppCompatActivity() {
             toast("Person profile saved for $key")
         }
         findViewById<Button>(R.id.btnSaveEngine).setOnClickListener { saveEngineFromUi() }
+        findViewById<Button>(R.id.btnTestEngine).setOnClickListener { testEngineFromUi() }
         findViewById<Button>(R.id.btnSaveTwin).setOnClickListener { saveTwinFromUi() }
         findViewById<Button>(R.id.btnExport).setOnClickListener {
             val json = MemoryStore.exportJson(this)
@@ -285,21 +286,46 @@ class MainActivity : AppCompatActivity() {
         findViewById<EditText>(R.id.apiKeyEdit).setText(s.apiKey)
     }
 
-    private fun saveEngineFromUi() {
+    private fun engineFromUi(): EngineSettings {
         val pos = findViewById<Spinner>(R.id.engineSpinner).selectedItemPosition
-        val s = MemoryStore.loadEngine(this)
-        s.engine = when (pos) {
-            1 -> "openai"
-            2 -> "local"
-            else -> "mock"
-        }
-        s.baseUrl = findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim()
-        s.model = findViewById<EditText>(R.id.modelEdit).text.toString().trim()
-        s.apiKey = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
+        return EngineSettings(
+            engine = when (pos) {
+                1 -> "openai"
+                2 -> "local"
+                else -> "mock"
+            },
+            baseUrl = findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim(),
+            model = findViewById<EditText>(R.id.modelEdit).text.toString().trim(),
+            apiKey = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
+        )
+    }
+
+    private fun saveEngineFromUi() {
+        val s = engineFromUi()
         MemoryStore.saveEngine(this, s)
-        MemoryStore.appendLog(this, "engine settings saved (${s.engine})")
+        MemoryStore.appendLog(this, "engine settings saved (${s.engine}/${s.model})")
         toast("Engine settings saved on this device")
         refreshAll()
+    }
+
+    private fun testEngineFromUi() {
+        val s = engineFromUi()
+        toast("Testing ${s.engine} · ${s.model}…")
+        Thread {
+            val engine = EngineFactory.fromSettings(s)
+            val reply = engine.generate("You are a connectivity test. Reply with exactly: OK", "ping", emptyList())
+            val err = (engine as? OpenAiCompatEngine)?.lastError
+            runOnUiThread {
+                if (reply != null) {
+                    MemoryStore.appendLog(this, "engine test OK · ${s.engine}/${s.model} · ${reply.take(80)}")
+                    toast("Engine OK: ${reply.take(60)}")
+                } else {
+                    MemoryStore.appendLog(this, "engine test FAILED · ${s.engine}/${s.model} · ${err ?: "unknown error"}")
+                    toast("Engine failed — open Chats & Apps log for the reason")
+                }
+                refreshAll()
+            }
+        }.start()
     }
 
     private fun bindTwinUi() {

@@ -6,6 +6,22 @@ import org.junit.Test
 
 class EnginesTest {
     @Test
+    fun endpointNormalization() {
+        assertEquals(
+            "https://openrouter.ai/api/v1/chat/completions",
+            OpenAiCompatEngine.endpointFor("https://openrouter.ai/api/v1")
+        )
+        assertEquals(
+            "https://openrouter.ai/api/v1/chat/completions",
+            OpenAiCompatEngine.endpointFor("https://openrouter.ai/api/v1/")
+        )
+        assertEquals(
+            "https://api.groq.com/openai/v1/chat/completions",
+            OpenAiCompatEngine.endpointFor("https://api.groq.com/openai/v1/chat/completions")
+        )
+    }
+
+    @Test
     fun mockEngineRepliesInRomanScript() {
         val engine = MockReplyEngine()
         val reply = engine.generate("system", "aaj da plan ki hai?", emptyList())

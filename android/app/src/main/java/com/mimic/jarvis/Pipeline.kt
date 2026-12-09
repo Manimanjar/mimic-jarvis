@@ -100,7 +100,12 @@ object Pipeline {
                 val settings = MemoryStore.loadEngine(ctx)
                 val primary = EngineFactory.fromSettings(settings)
                 var draft = primary.generate(prompt, text, recent)
-                if (draft.isNullOrBlank()) draft = MockReplyEngine().generate(prompt, text, recent)
+                if (draft.isNullOrBlank()) {
+                    if (primary is OpenAiCompatEngine) {
+                        log(ctx, "engine ${settings.engine}/${settings.model} failed (${primary.lastError ?: "unknown"}) — mock fallback")
+                    }
+                    draft = MockReplyEngine().generate(prompt, text, recent)
+                }
                 if (draft.isNullOrBlank()) draft = "haan yaar, sunn raha haan"
                 if (mode == "shadow") {
                     log(ctx, "shadow draft for $contact (not sent): ${draft ?: ""}")
