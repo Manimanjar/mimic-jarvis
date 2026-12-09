@@ -166,7 +166,7 @@ class BubbleService : Service() {
             } catch (_: Exception) {
             }
         }
-        Pipeline.onUpdate = { refreshBadge() }
+        // UI refresh is driven by ACTION_UPDATE broadcasts; MainActivity owns onUpdate while visible.
     }
 
     private fun refreshBadge() {

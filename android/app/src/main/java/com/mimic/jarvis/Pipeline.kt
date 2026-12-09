@@ -31,6 +31,12 @@ object Pipeline {
     @Volatile var onUpdate: (() -> Unit)? = null
 
     private val replyStore = mutableMapOf<String, PendingReply>()
+    private val sendTokens = mutableMapOf<String, String>()
+
+    fun contactMode(memory: TwinMemory, contact: String): String {
+        memory.contactModes[contact.lowercase()]?.let { return it }
+        return if (memory.contactNotes.containsKey(contact.lowercase())) "auto" else "draft"
+    }
 
     private fun key(pkg: String, contact: String) = pkg + "|" + contact.lowercase()
 
@@ -83,6 +89,12 @@ object Pipeline {
         Thread {
             try {
                 val memory = MemoryStore.loadTwin(ctx)
+                val mode = contactMode(memory, contact)
+                if (mode == "off") {
+                    log(ctx, "ignored $contact (mode off)")
+                    notifyUi(ctx)
+                    return@Thread
+                }
                 val recent = MemoryStore.recentFor(ctx, contact, 16)
                 val prompt = BehaviorCore.buildPrompt(memory, contact, pkg, recent)
                 val settings = MemoryStore.loadEngine(ctx)
@@ -90,7 +102,17 @@ object Pipeline {
                 var draft = primary.generate(prompt, text, recent)
                 if (draft.isNullOrBlank()) draft = MockReplyEngine().generate(prompt, text, recent)
                 if (draft.isNullOrBlank()) draft = "haan yaar, sunn raha haan"
-                val verdict = SafetyGate.evaluate(pkg, text, draft ?: "")
+                if (mode == "shadow") {
+                    log(ctx, "shadow draft for $contact (not sent): ${draft ?: ""}")
+                    notifyUi(ctx)
+                    return@Thread
+                }
+                val goal = memory.people[contact.lowercase()]?.goal ?: "chat"
+                val pendingNow = pendingFor(pkg, contact)
+                var verdict = SafetyGate.evaluate(pkg, text, draft ?: "", goal, pendingNow?.remoteKey != null)
+                if (mode == "draft" && verdict.action == GateAction.ALLOW) {
+                    verdict = Verdict(GateAction.APPROVAL, "Draft mode")
+                }
                 when (verdict.action) {
                     GateAction.BLOCK -> log(ctx, "blocked unsafe ${AppInfo.label(pkg)} message from $contact")
                     GateAction.HANDOFF -> {
@@ -104,7 +126,13 @@ object Pipeline {
                         log(ctx, "approval needed · $contact · ${verdict.reason}")
                     }
                     GateAction.ALLOW -> {
-                        if (sendNow(ctx, pkg, contact, draft ?: "")) {
+                        val token = UUID.randomUUID().toString()
+                        synchronized(sendTokens) { sendTokens[key(pkg, contact)] = token }
+                        Thread.sleep(3000)
+                        val cancelled = synchronized(sendTokens) { sendTokens[key(pkg, contact)] != token }
+                        if (cancelled) {
+                            log(ctx, "auto reply cancelled for $contact (you took over)")
+                        } else if (sendNow(ctx, pkg, contact, draft ?: "")) {
                             MemoryStore.appendChat(ctx, ChatMessage(pkg, contact, draft ?: "", outgoing = true))
                         }
                     }
@@ -176,6 +204,8 @@ object Pipeline {
         if (trimmed.isBlank() || contact.isBlank()) return
         val pending = replyStore.values.firstOrNull { it.contact.equals(contact, true) }
         val pkg = pending?.pkg ?: AppInfo.WHATSAPP
+        synchronized(sendTokens) { sendTokens[key(pkg, contact)] = UUID.randomUUID().toString() }
+        MemoryStore.learnFromUser(ctx, trimmed)
         if (pending != null) sendNow(ctx, pkg, contact, trimmed) else copyToClipboard(ctx, trimmed)
         MemoryStore.appendChat(ctx, ChatMessage(pkg, contact, trimmed, outgoing = true))
         log(ctx, "you sent a message to $contact")

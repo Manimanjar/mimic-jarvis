@@ -29,6 +29,18 @@ class SafetyGateTest {
     }
 
     @Test
+    fun hangoutGoalFoodNeedsApproval() {
+        val v = SafetyGate.evaluate(AppInfo.WHATSAPP, "chai peete hai?", "haan chai pakki", goal = "hangout")
+        assertEquals(GateAction.APPROVAL, v.action)
+    }
+
+    @Test
+    fun instagramWithDirectReplyActionCanAllow() {
+        val v = SafetyGate.evaluate(AppInfo.INSTAGRAM, "kha liya?", "haan yaar", hasDirectReply = true)
+        assertEquals(GateAction.ALLOW, v.action)
+    }
+
+    @Test
     fun normalChatAllowed() {
         val v = SafetyGate.evaluate(AppInfo.WHATSAPP, "kha liya tune?", "haan yaar, kha liya")
         assertEquals(GateAction.ALLOW, v.action)

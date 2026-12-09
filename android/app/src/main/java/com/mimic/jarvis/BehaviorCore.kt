@@ -49,6 +49,22 @@ object TopicAnalyzer {
         val summary: String
     )
 
+    fun analyzeRawChat(raw: String): Profile {
+        val hers = mutableListOf<String>()
+        raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+            val idx = line.indexOf(':')
+            if (idx in 1..30) {
+                val who = line.substring(0, idx).trim().lowercase()
+                if (who in setOf("you", "me", "user", "mimic", "tu", "i")) return@forEach
+                val body = line.substring(idx + 1).trim()
+                if (body.isNotBlank()) hers += body
+            } else {
+                hers += line
+            }
+        }
+        return analyze(hers)
+    }
+
     fun analyze(incomingTexts: List<String>): Profile {
         if (incomingTexts.isEmpty()) return Profile(emptyList(), emptyList(), emptyList(), "no history yet")
         val text = incomingTexts.joinToString("\n")
@@ -88,13 +104,22 @@ object BehaviorCore {
         recent: List<ChatMessage>
     ): String {
         val incoming = recent.filter { !it.outgoing && it.contact.equals(contact, true) }.map { it.text }
-        val profile = TopicAnalyzer.analyze(incoming)
+        val derived = TopicAnalyzer.analyze(incoming)
+        val stored = memory.people[contact.lowercase()]
+        val profile = if (stored != null && (stored.summary.isNotBlank() || stored.topics.isNotEmpty())) {
+            TopicAnalyzer.Profile(stored.topics, stored.likes, stored.dislikes, stored.summary.ifBlank { derived.summary })
+        } else derived
         val note = memory.contactNotes[contact.lowercase()] ?: ""
         val appLabel = AppInfo.label(pkg)
         val lines = mutableListOf<String>()
         lines += "You are the owner's chat twin on $appLabel. Owner identity: ${memory.identity}"
         lines += "Language: romanized Punjabi/Hinglish first, Hindi rare. Never Gurmukhi or Devanagari. Short casual messages; split into at most 2 bubbles separated by a newline. Use 'tu' with friends and 'tusi' with elders."
         if (memory.interests.isNotBlank()) lines += "Owner interests/vibe: ${memory.interests}"
+        val st = memory.stats
+        if (st.samples > 0) {
+            val avg = st.words / st.samples
+            lines += "Owner typing fingerprint from ${st.samples} own messages: avg $avg words/msg, desi slang in ${st.slang * 100 / st.samples}%, emoji in ${st.emoji * 100 / st.samples}%, lowercase starts ${st.lower * 100 / st.samples}%. Match it."
+        }
         if (memory.examples.isNotEmpty()) {
             lines += "Write exactly like these owner lines:"
             memory.examples.take(10).forEach { lines += "- $it" }
@@ -104,6 +129,8 @@ object BehaviorCore {
         if (profile.topics.isNotEmpty()) lines += "Her topics: ${profile.topics.joinToString(", ")}. Use them naturally; do not repeat a topic already used in the last replies."
         if (profile.likes.isNotEmpty()) lines += "She likes: ${profile.likes.joinToString(", ")}"
         if (profile.dislikes.isNotEmpty()) lines += "She dislikes/avoids: ${profile.dislikes.joinToString(", ")} — never push these."
+        val goal = stored?.goal ?: "chat"
+        lines += "Conversation goal with this friend: $goal. Keep it natural and consistent; use her interests as callbacks and do not repeat a topic you already used in recent replies. Only move toward a hangout if she clearly shows interest, and never pressure."
         lines += "Hard rules:"
         memory.rules.forEach { lines += "- $it" }
         lines += "If the topic is serious, emotional, money-related, or an emergency, do not reply — stop."
@@ -131,13 +158,21 @@ object SafetyGate {
     private val ROMANTIC = Regex("(?i)\\b(love|miss you|miss u|cute|date|night ?out|ghumne|dinner|jaan|baby|crush)\\b")
     private val PLAN = Regex("(?i)\\b(plan|tonight|tomorrow|saturday|sunday|weekend|milte|chalte|night ?out|dinner|party)\\b")
 
-    fun evaluate(pkg: String, incoming: String, draft: String): Verdict {
+    fun evaluate(
+        pkg: String,
+        incoming: String,
+        draft: String,
+        goal: String = "chat",
+        hasDirectReply: Boolean = false
+    ): Verdict {
         val inc = incoming.lowercase()
         // OTP / banking style messages are never read into replies or auto-handled.
         if (OTP_WORDS.any { inc.contains(it) }) return Verdict(GateAction.BLOCK, "OTP/banking safety")
         if (SENSITIVE.any { inc.contains(it) }) return Verdict(GateAction.HANDOFF, "Serious topic — owner only")
-        if (AppInfo.isAssist(pkg)) return Verdict(GateAction.APPROVAL, "${AppInfo.label(pkg)} assist mode")
+        if (AppInfo.isAssist(pkg) && !hasDirectReply) return Verdict(GateAction.APPROVAL, "${AppInfo.label(pkg)} assist mode")
         val whole = "$incoming $draft"
+        val food = Regex("(?i)\\b(food|eat|khana|khaana|chai|coffee|cake|pizza|biryani|bhukh)\\b").containsMatchIn(whole)
+        if (goal == "hangout" && (PLAN.containsMatchIn(whole) || food)) return Verdict(GateAction.APPROVAL, "Your hangout goal")
         if (PLAN.containsMatchIn(whole)) return Verdict(GateAction.APPROVAL, "Plan / commitment")
         if (ROMANTIC.containsMatchIn(whole)) return Verdict(GateAction.APPROVAL, "Romantic tone")
         return Verdict(GateAction.ALLOW)

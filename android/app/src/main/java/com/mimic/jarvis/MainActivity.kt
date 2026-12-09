@@ -19,6 +19,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner as WidgetSpinner
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -152,6 +153,32 @@ class MainActivity : AppCompatActivity() {
                 findViewById<EditText>(R.id.draftEdit).setText("")
             }
         }
+        findViewById<Button>(R.id.btnDiagnostics).setOnClickListener { runDiagnostics() }
+        findViewById<EditText>(R.id.contactNameEdit).setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) loadContactFields()
+        }
+        findViewById<Button>(R.id.btnAnalyze).setOnClickListener {
+            val key = selectedContactKey()
+            val rawView = findViewById<EditText>(R.id.chatPasteEdit)
+            val raw = rawView.text.toString().trim().ifBlank {
+                MemoryStore.recentFor(this, key, 50).joinToString("\n") { m ->
+                    (if (m.outgoing) "You: " else "Her: ") + m.text
+                }
+            }
+            val derived = TopicAnalyzer.analyzeRawChat(raw)
+            val mem = MemoryStore.loadTwin(this)
+            val goalPos = findViewById<WidgetSpinner>(R.id.goalSpinner).selectedItemPosition
+            mem.people[key] = PersonProfileMemory(
+                goal = goalValues.getOrElse(goalPos) { "chat" },
+                topics = derived.topics.toMutableList(),
+                likes = derived.likes.toMutableList(),
+                dislikes = derived.dislikes.toMutableList(),
+                summary = derived.summary
+            )
+            MemoryStore.saveTwin(this, mem)
+            loadContactFields()
+            toast("Person profile saved for $key")
+        }
         findViewById<Button>(R.id.btnSaveEngine).setOnClickListener { saveEngineFromUi() }
         findViewById<Button>(R.id.btnSaveTwin).setOnClickListener { saveTwinFromUi() }
         findViewById<Button>(R.id.btnExport).setOnClickListener {
@@ -223,6 +250,11 @@ class MainActivity : AppCompatActivity() {
         val nameView = findViewById<EditText>(R.id.contactNameEdit)
         val key = nameView.text.toString().trim().lowercase().ifBlank { "simran" }
         findViewById<EditText>(R.id.contactNoteEdit).setText(mem.contactNotes[key] ?: "")
+        val modeSpinner = findViewById<WidgetSpinner>(R.id.modeSpinner)
+        modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modeLabels)
+        val goalSpinner = findViewById<WidgetSpinner>(R.id.goalSpinner)
+        goalSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, goalLabels)
+        loadContactFields()
     }
 
     private fun saveTwinFromUi() {
@@ -234,8 +266,64 @@ class MainActivity : AppCompatActivity() {
         val contact = findViewById<EditText>(R.id.contactNameEdit).text.toString().trim()
         val note = findViewById<EditText>(R.id.contactNoteEdit).text.toString().trim()
         if (contact.isNotBlank()) mem.contactNotes[contact.lowercase()] = note
+        val modePos = findViewById<WidgetSpinner>(R.id.modeSpinner).selectedItemPosition
+        val goalPos = findViewById<WidgetSpinner>(R.id.goalSpinner).selectedItemPosition
+        if (contact.isNotBlank()) {
+            mem.contactModes[contact.lowercase()] = modeValues.getOrElse(modePos) { "auto" }
+            val existing = mem.people[contact.lowercase()] ?: PersonProfileMemory()
+            existing.goal = goalValues.getOrElse(goalPos) { "chat" }
+            mem.people[contact.lowercase()] = existing
+        }
         MemoryStore.saveTwin(this, mem)
         toast("Twin memory saved — survives model switches")
+        refreshAll()
+    }
+
+
+    private val modeLabels = listOf("Auto (with safety approvals)", "Draft — approve every reply", "Shadow — learn only, never send", "Off for this friend")
+    private val modeValues = listOf("auto", "draft", "shadow", "off")
+    private val goalLabels = listOf("Just good conversation", "Reconnect / check in", "Plan a comfortable hangout (only if mutual)", "Practical / work")
+    private val goalValues = listOf("chat", "reconnect", "hangout", "practical")
+
+    private fun selectedContactKey(): String =
+        findViewById<EditText>(R.id.contactNameEdit).text.toString().trim().lowercase().ifBlank { "simran" }
+
+    private fun loadContactFields() {
+        val mem = MemoryStore.loadTwin(this)
+        val key = selectedContactKey()
+        val noteView = findViewById<EditText>(R.id.contactNoteEdit)
+        if (currentFocus !== noteView) noteView.setText(mem.contactNotes[key] ?: "")
+        val mode = mem.contactModes[key] ?: if (mem.contactNotes.containsKey(key)) "auto" else "draft"
+        findViewById<WidgetSpinner>(R.id.modeSpinner).setSelection(modeValues.indexOf(mode).coerceAtLeast(0))
+        val prof = mem.people[key]
+        findViewById<WidgetSpinner>(R.id.goalSpinner).setSelection(goalValues.indexOf(prof?.goal ?: "chat").coerceAtLeast(0))
+        val profileText = if (prof != null && prof.summary.isNotBlank()) {
+            prof.summary + "\nTopics: " + prof.topics.joinToString(", ") +
+                "\nLikes: " + prof.likes.joinToString(" · ") +
+                "\nDislikes: " + prof.dislikes.joinToString(" · ")
+        } else {
+            val recentIncoming = MemoryStore.recentFor(this, key, 50).filter { !it.outgoing }.map { it.text }
+            TopicAnalyzer.analyze(recentIncoming).summary
+        }
+        findViewById<TextView>(R.id.personProfileText).text = profileText
+    }
+
+    private fun runDiagnostics() {
+        val engine = MemoryStore.loadEngine(this)
+        val mem = MemoryStore.loadTwin(this)
+        fun installed(pkg: String): Boolean = try {
+            packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        val lines = mutableListOf<String>()
+        lines += "diag · listener=${notificationAccessOn()} overlay=${Settings.canDrawOverlays(this)} batteryOk=${batteryOk()} alerts=${alertsOk()} bubble=${BubbleService.isRunning}"
+        lines += "diag · apps WA=${installed(AppInfo.WHATSAPP)} IG=${installed(AppInfo.INSTAGRAM)} Snap=${installed(AppInfo.SNAPCHAT)} TG=${installed(AppInfo.TELEGRAM)}"
+        lines += "diag · engine=${engine.engine} baseSet=${engine.baseUrl.isNotBlank()} modelSet=${engine.model.isNotBlank()} keySet=${engine.apiKey.isNotBlank()}"
+        lines += "diag · approvals=${MemoryStore.loadApprovals(this).size} learnedSamples=${mem.stats.samples} peopleProfiles=${mem.people.size}"
+        lines.forEach { MemoryStore.appendLog(this, it) }
+        toast("Diagnostics written to activity log")
         refreshAll()
     }
 

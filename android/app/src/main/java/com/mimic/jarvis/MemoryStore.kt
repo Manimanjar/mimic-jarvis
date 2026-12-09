@@ -4,6 +4,22 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class PersonProfileMemory(
+    var goal: String = "chat",
+    var topics: MutableList<String> = mutableListOf(),
+    var likes: MutableList<String> = mutableListOf(),
+    var dislikes: MutableList<String> = mutableListOf(),
+    var summary: String = ""
+)
+
+data class TwinStats(
+    var samples: Int = 0,
+    var words: Int = 0,
+    var emoji: Int = 0,
+    var slang: Int = 0,
+    var lower: Int = 0
+)
+
 data class TwinMemory(
     var identity: String = "casual desi friend — short replies, funny, full effort for close friends, respectful with elders",
     var interests: String = "cricket, music, food, travel, memes",
@@ -12,8 +28,12 @@ data class TwinMemory(
         "simran" to "best friend · roast + meme tone ok · never formal English",
         "garry" to "work friend · short + practical · deadline mode",
         "mehak" to "sweet friend · warm + teasing · decisive on small choices",
+        "kiara" to "Snapchat friend · playful, short texts · assist mode",
         "mummy" to "respectful · no slang, no roast · caring close"
     ),
+    var contactModes: MutableMap<String, String> = mutableMapOf(),
+    var people: MutableMap<String, PersonProfileMemory> = mutableMapOf(),
+    var stats: TwinStats = TwinStats(),
     var rules: MutableList<String> = mutableListOf(
         "Reply romanized only. Punjabi/Hinglish first, Hindi rare. Never Gurmukhi or Devanagari script.",
         "Short casual messages, often split into 2 bubbles. Lowercase is fine.",
@@ -81,6 +101,24 @@ object MemoryStore {
         val notes = JSONObject()
         mem.contactNotes.forEach { (k, v) -> notes.put(k.lowercase(), v) }
         o.put("contacts", notes)
+        val modes = JSONObject()
+        mem.contactModes.forEach { (k, v) -> modes.put(k.lowercase(), v) }
+        o.put("contactModes", modes)
+        val st = JSONObject()
+        st.put("samples", mem.stats.samples); st.put("words", mem.stats.words)
+        st.put("emoji", mem.stats.emoji); st.put("slang", mem.stats.slang); st.put("lower", mem.stats.lower)
+        o.put("stats", st)
+        val people = JSONObject()
+        mem.people.forEach { (k, prof) ->
+            val po = JSONObject()
+            po.put("goal", prof.goal)
+            po.put("topics", JSONArray(prof.topics))
+            po.put("likes", JSONArray(prof.likes))
+            po.put("dislikes", JSONArray(prof.dislikes))
+            po.put("summary", prof.summary)
+            people.put(k.lowercase(), po)
+        }
+        o.put("people", people)
         o.put("rules", JSONArray(mem.rules))
         return o
     }
@@ -100,6 +138,45 @@ object MemoryStore {
             val map = mutableMapOf<String, String>()
             notes.keys().forEachRemaining { k -> map[k.lowercase()] = notes.optString(k) }
             mem.contactNotes = map
+        }
+        val modesObj = o.optJSONObject("contactModes")
+        if (modesObj != null) {
+            val map = mutableMapOf<String, String>()
+            modesObj.keys().forEachRemaining { k -> map[k.lowercase()] = modesObj.optString(k, "auto") }
+            mem.contactModes = map
+        }
+        val stObj = o.optJSONObject("stats")
+        if (stObj != null) {
+            mem.stats = TwinStats(
+                samples = stObj.optInt("samples", 0),
+                words = stObj.optInt("words", 0),
+                emoji = stObj.optInt("emoji", 0),
+                slang = stObj.optInt("slang", 0),
+                lower = stObj.optInt("lower", 0)
+            )
+        }
+        val peopleObj = o.optJSONObject("people")
+        if (peopleObj != null) {
+            val map = mutableMapOf<String, PersonProfileMemory>()
+            peopleObj.keys().forEachRemaining { k ->
+                val po = peopleObj.optJSONObject(k)
+                if (po != null) {
+                    fun strList(key: String): MutableList<String> {
+                        val arr = po.optJSONArray(key)
+                        val out = mutableListOf<String>()
+                        if (arr != null) for (i in 0 until arr.length()) out += arr.optString(i)
+                        return out
+                    }
+                    map[k.lowercase()] = PersonProfileMemory(
+                        goal = po.optString("goal", "chat"),
+                        topics = strList("topics"),
+                        likes = strList("likes"),
+                        dislikes = strList("dislikes"),
+                        summary = po.optString("summary", "")
+                    )
+                }
+            }
+            mem.people = map
         }
         val rules = o.optJSONArray("rules")
         if (rules != null) {
@@ -127,6 +204,18 @@ object MemoryStore {
         } catch (_: Exception) {
             false
         }
+    }
+
+    @Synchronized
+    fun learnFromUser(ctx: Context, text: String) {
+        val mem = loadTwin(ctx)
+        val st = mem.stats
+        st.samples++
+        st.words += text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        if (text.any { it.code in 0x1F300..0x1FAFF || it.code in 0x2600..0x27BF }) st.emoji++
+        if (Regex("(?i)\\b(oye|yaar|fer|haan|hor|bas|kya|chal|bilkul|veere|kida)\\b").containsMatchIn(text)) st.slang++
+        if (text.trim().firstOrNull()?.isLowerCase() == true) st.lower++
+        saveTwin(ctx, mem)
     }
 
     // ---------- engine settings (device-local, never exported) ----------

@@ -1,6 +1,7 @@
 package com.mimic.jarvis
 
 import android.app.Notification
+import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -20,12 +21,21 @@ class MimicNotificationListener : NotificationListenerService() {
 
         var senderFromStyle: String? = null
         var textFromStyle: String? = null
-        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val messages = if (Build.VERSION.SDK_INT >= 33) {
+            extras.getParcelableArray(Notification.EXTRA_MESSAGES, Bundle::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        }
         if (messages != null) {
             for (item in messages) {
                 val bundle = item as? Bundle ?: continue
                 val text = bundle.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
-                val sender = bundle.getCharSequence("sender")?.toString()?.trim()
+                val sender = when (val rawSender = bundle.get("sender")) {
+                    is android.app.Person -> rawSender.name?.toString()?.trim()
+                    is CharSequence -> rawSender.toString().trim()
+                    else -> null
+                }
                 if (!text.isNullOrBlank()) {
                     textFromStyle = text
                     if (!sender.isNullOrBlank()) senderFromStyle = sender

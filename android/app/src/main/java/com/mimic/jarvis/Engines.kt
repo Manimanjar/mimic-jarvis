@@ -19,6 +19,33 @@ object ScriptGuard {
 
 /** Offline template engine — the prototype voice, also the fallback when a cloud engine fails. */
 class MockReplyEngine : ReplyEngine {
+    private val topicCallbacks = mapOf(
+        "Cricket" to "waise cricket ka scene kya hai aajkal — tu kis team pe hai?",
+        "Music" to "acha music — aajkal loop pe kaunsa gaana chal raha hai tera?",
+        "Food" to "khaane pe yaad aaya — tera comfort food kya hai?",
+        "Travel" to "travel wali baat — next trip ka koi plan hai dimag me?",
+        "Movies" to "movies/series pe — aajkal kya dekh rahi hai, kuch worth it mila?",
+        "Shopping" to "shopping ka scene — kuch naya lene ka plan hai?",
+        "Fitness" to "fitness ka update — workout routine chal raha hai ya chhutti mode?",
+        "Work/Study" to "work/study ka stress kaisa chal raha hai aajkal?",
+        "Family" to "ghar pe sab kaisa hai — koi naya drama?",
+        "Memes/Gossip" to "waise feed pe kya chal raha hai — koi mazedaar reel mili?"
+    )
+
+    private fun topicCallback(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String? {
+        val line = systemPrompt.lineSequence().firstOrNull { it.startsWith("Her topics:") } ?: return null
+        val topics = line.removePrefix("Her topics:").substringBefore(".")
+            .split(",").map { it.trim() }.filter { topicCallbacks.containsKey(it) }
+        if (topics.isEmpty()) return null
+        val used = recent.filter { it.outgoing }.map { it.text.lowercase() }.joinToString(" ")
+        val fresh = topics.filter { !used.contains(it.lowercase()) }
+        val pool = if (fresh.isNotEmpty()) fresh else topics
+        val seed = kotlin.math.abs(incoming.hashCode()) % 3
+        if (seed != 0) return null
+        val topic = pool[kotlin.math.abs(incoming.hashCode() / 7) % pool.size]
+        return topicCallbacks[topic]
+    }
+
     override fun generate(systemPrompt: String, incoming: String, recent: List<ChatMessage>): String? {
         val t = incoming.lowercase()
         fun pickFrom(bank: List<String>): String {
@@ -45,7 +72,9 @@ class MockReplyEngine : ReplyEngine {
             t.contains("?") -> pickFrom(listOf("pata ni yaar, par main tere naal haan", "soch ke dasna, dimaag thoda load hai", "tu bata, main kya kar sakna"))
             else -> pickFrom(listOf("hmm, aage bol, sunn raha haan", "acha? fer?", "oye ye taan interesting scene hai", "bas kar, tu taan full drama kar raha hai"))
         }
-        return ScriptGuard.clean(reply)
+        val cb = topicCallback(systemPrompt, incoming, recent)
+        val full = if (cb != null && !reply.contains(cb)) "$reply\n$cb" else reply
+        return ScriptGuard.clean(full)
     }
 }
 

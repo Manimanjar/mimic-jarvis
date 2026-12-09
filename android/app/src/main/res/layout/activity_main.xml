@@ -47,6 +47,7 @@
                 <Button android:id="@+id/btnBattery" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="3 · Battery" />
                 <Button android:id="@+id/btnPostNotif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="4 · Alerts" />
             </LinearLayout>
+            <Button android:id="@+id/btnDiagnostics" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Run diagnostics" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
                 <Button android:id="@+id/btnStart" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Start bubble" android:textStyle="bold" />
                 <Button android:id="@+id/btnStop" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="Stop" />
@@ -133,6 +134,13 @@
             <EditText android:id="@+id/examplesEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Say it like me — one of my own lines per line" android:minLines="3" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
             <EditText android:id="@+id/contactNameEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Friend name for the note below" android:text="Simran" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
             <EditText android:id="@+id/contactNoteEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Behaviour note for this friend…" android:minLines="2" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Mode for this friend" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <Spinner android:id="@+id/modeSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Conversation goal" android:textColor="@color/mimic_accent" android:textSize="12sp" android:textStyle="bold" />
+            <Spinner android:id="@+id/goalSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <EditText android:id="@+id/chatPasteEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:hint="Paste previous chat with this friend (Her: … / You: …) — blank = analyse saved chats" android:minLines="3" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
+            <Button android:id="@+id/btnAnalyze" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Analyse this person's chats" />
+            <TextView android:id="@+id/personProfileText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:lineSpacingMultiplier="1.35" android:textColor="@color/mimic_muted" android:textSize="12sp" android:text="No person profile yet." />
             <Button android:id="@+id/btnSaveTwin" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Save twin memory" android:textStyle="bold" />
             <Button android:id="@+id/btnExport" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Export memory (clipboard + box below)" />
             <EditText android:id="@+id/exportEdit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minLines="3" android:hint="Exported JSON appears here · paste a backup here, then Import" android:textColor="@color/mimic_text" android:textColorHint="#6B6884" />
