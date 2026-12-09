@@ -23,17 +23,25 @@ import android.widget.Spinner as WidgetSpinner
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.navigation.NavigationView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var drawer: DrawerLayout
+    private lateinit var toolbar: MaterialToolbar
     private var updateReceiver: android.content.BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        setupDrawer()
         bindEngineUi()
         bindTwinUi()
         bindButtons()
@@ -81,6 +89,53 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+
+    private fun setupDrawer() {
+        toolbar = findViewById(R.id.toolbar)
+        setSupportActionBar(toolbar)
+        drawer = findViewById(R.id.drawerLayout)
+        val toggle = ActionBarDrawerToggle(
+            this, drawer, toolbar, R.string.drawer_open, R.string.drawer_close
+        )
+        drawer.addDrawerListener(toggle)
+        toggle.syncState()
+        val nav = findViewById<NavigationView>(R.id.navView)
+        nav.setNavigationItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_dashboard -> showPage(R.id.pageDashboard, "Dashboard")
+                R.id.nav_approvals -> showPage(R.id.pageApprovals, "Approvals")
+                R.id.nav_chats -> showPage(R.id.pageChats, "Chats & Apps")
+                R.id.nav_twin -> showPage(R.id.pageTwin, "Twin Memory")
+                R.id.nav_engine -> showPage(R.id.pageEngine, "Reply Engine")
+                R.id.nav_settings -> showPage(R.id.pageSettings, "Settings")
+            }
+            item.isChecked = true
+            drawer.closeDrawer(GravityCompat.START)
+            true
+        }
+        showPage(R.id.pageDashboard, "Dashboard")
+    }
+
+    private fun showPage(viewId: Int, title: String) {
+        val pages = intArrayOf(
+            R.id.pageDashboard, R.id.pageApprovals, R.id.pageChats,
+            R.id.pageTwin, R.id.pageEngine, R.id.pageSettings
+        )
+        for (id in pages) {
+            findViewById<View>(id).visibility = if (id == viewId) View.VISIBLE else View.GONE
+        }
+        toolbar.title = title
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (::drawer.isInitialized && drawer.isDrawerOpen(GravityCompat.START)) {
+            drawer.closeDrawer(GravityCompat.START)
+        } else {
+            super.onBackPressed()
+        }
+    }
+
     private fun applyIntentExtras(intent: Intent?) {
         val draft = intent?.getStringExtra("edit_draft")
         val contact = intent?.getStringExtra("edit_contact")
@@ -95,6 +150,11 @@ class MainActivity : AppCompatActivity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private fun bindButtons() {
+        findViewById<Button>(R.id.btnAppInfo).setOnClickListener {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            )
+        }
         findViewById<Button>(R.id.btnNotif).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
@@ -355,6 +415,7 @@ class MainActivity : AppCompatActivity() {
         status.append("\n")
         status.append(if (BubbleService.isRunning) "✓ Bubble service running" else "○ Bubble service stopped — tap Start bubble")
         findViewById<TextView>(R.id.statusText).text = status.toString()
+        findViewById<TextView>(R.id.settingsStatus).text = status.toString()
 
         val approvals = MemoryStore.loadApprovals(this)
         val box = findViewById<LinearLayout>(R.id.approvalsBox)
