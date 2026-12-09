@@ -218,9 +218,9 @@ object Pipeline {
         val pkg = pending?.pkg ?: AppInfo.WHATSAPP
         synchronized(sendTokens) { sendTokens[key(pkg, contact)] = UUID.randomUUID().toString() }
         MemoryStore.learnFromUser(ctx, trimmed)
-        val pending = MemoryStore.pendingEdit(ctx)
-        if (pending != null && pending.first.equals(contact, ignoreCase = true)) {
-            MemoryStore.recordEditLesson(ctx, contact, pending.second, trimmed)
+        val pendingEditPair = MemoryStore.pendingEdit(ctx)
+        if (pendingEditPair != null && pendingEditPair.first.equals(contact, ignoreCase = true)) {
+            MemoryStore.recordEditLesson(ctx, contact, pendingEditPair.second, trimmed)
             MemoryStore.clearPendingEdit(ctx)
         }
         if (pending != null) sendNow(ctx, pkg, contact, trimmed) else copyToClipboard(ctx, trimmed)
