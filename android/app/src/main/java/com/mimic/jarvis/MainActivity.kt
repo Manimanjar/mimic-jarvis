@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -241,6 +242,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnSaveEngine).setOnClickListener { saveEngineFromUi() }
         findViewById<Button>(R.id.btnTestEngine).setOnClickListener { testEngineFromUi() }
+        findViewById<Button>(R.id.btnFetchModels).setOnClickListener { fetchModelsFromUi() }
         findViewById<Button>(R.id.btnSaveTwin).setOnClickListener { saveTwinFromUi() }
         findViewById<Button>(R.id.btnExport).setOnClickListener {
             val json = MemoryStore.exportJson(this)
@@ -266,35 +268,90 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindEngineUi() {
-        val spinner = findViewById<Spinner>(R.id.engineSpinner)
-        val labels = listOf(
-            "Prototype mock (offline)",
-            "OpenAI-compatible · OpenRouter / Groq / Gemini",
-            "Local on-phone model (fallback: mock for now)"
-        )
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         val s = MemoryStore.loadEngine(this)
-        spinner.setSelection(
-            when (s.engine) {
-                "openai" -> 1
-                "local" -> 2
-                else -> 0
-            }
+        val providerSpinner = findViewById<Spinner>(R.id.providerSpinner)
+        providerSpinner.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            ModelFetcher.PROVIDERS.map { it.label }
         )
+        val wanted = when {
+            s.provider.isNotBlank() -> s.provider
+            s.engine == "mock" -> "mock"
+            s.engine == "local" -> "local"
+            else -> "openrouter"
+        }
+        val pIdx = ModelFetcher.PROVIDERS.indexOfFirst { it.key == wanted }
+        providerSpinner.setSelection(if (pIdx >= 0) pIdx else 1)
         findViewById<EditText>(R.id.baseUrlEdit).setText(s.baseUrl)
         findViewById<EditText>(R.id.modelEdit).setText(s.model)
         findViewById<EditText>(R.id.apiKeyEdit).setText(s.apiKey)
+        val modelSpinner = findViewById<Spinner>(R.id.modelSpinner)
+        val initial = if (s.model.isNotBlank()) listOf(s.model) else listOf("— fetch models first —")
+        modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, initial)
+        modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val item = parent?.getItemAtPosition(position) as? String
+                if (!item.isNullOrBlank() && !item.startsWith("—")) {
+                    findViewById<EditText>(R.id.modelEdit).setText(item)
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun fetchModelsFromUi() {
+        val pos = findViewById<Spinner>(R.id.providerSpinner).selectedItemPosition
+        val preset = ModelFetcher.PROVIDERS.getOrElse(pos) { ModelFetcher.PROVIDERS[1] }
+        if (preset.key == "mock" || preset.key == "local") {
+            toast("No fetching needed for ${preset.label}")
+            return
+        }
+        val base = if (preset.key == "custom") {
+            findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim()
+        } else {
+            preset.baseUrl
+        }
+        if (base.isBlank()) {
+            toast("Custom provider needs a base URL")
+            return
+        }
+        val key = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
+        toast("Fetching models from ${preset.label}…")
+        Thread {
+            val (models, error) = ModelFetcher.fetchModels(base, key)
+            runOnUiThread {
+                if (error == null && models.isNotEmpty()) {
+                    val current = findViewById<EditText>(R.id.modelEdit).text.toString().trim()
+                    val spinner = findViewById<Spinner>(R.id.modelSpinner)
+                    spinner.adapter = ArrayAdapter(
+                        this, android.R.layout.simple_spinner_dropdown_item, models
+                    )
+                    val idx = models.indexOf(current)
+                    spinner.setSelection(if (idx >= 0) idx else 0)
+                    if (idx < 0) findViewById<EditText>(R.id.modelEdit).setText(models[0])
+                    MemoryStore.appendLog(this, "fetched ${models.size} models from ${preset.label}")
+                    toast("Fetched ${models.size} models — pick one above")
+                } else {
+                    MemoryStore.appendLog(this, "model fetch FAILED · ${preset.label} · ${error ?: "unknown"}")
+                    toast("Fetch failed — see Chats & Apps log")
+                }
+                refreshAll()
+            }
+        }.start()
     }
 
     private fun engineFromUi(): EngineSettings {
-        val pos = findViewById<Spinner>(R.id.engineSpinner).selectedItemPosition
+        val pos = findViewById<Spinner>(R.id.providerSpinner).selectedItemPosition
+        val preset = ModelFetcher.PROVIDERS.getOrElse(pos) { ModelFetcher.PROVIDERS[1] }
+        val customBase = findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim()
         return EngineSettings(
-            engine = when (pos) {
-                1 -> "openai"
-                2 -> "local"
-                else -> "mock"
+            engine = when (preset.key) {
+                "mock" -> "mock"
+                "local" -> "local"
+                else -> "openai"
             },
-            baseUrl = findViewById<EditText>(R.id.baseUrlEdit).text.toString().trim(),
+            provider = preset.key,
+            baseUrl = if (preset.key == "custom") customBase else preset.baseUrl,
             model = findViewById<EditText>(R.id.modelEdit).text.toString().trim(),
             apiKey = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
         )
@@ -406,7 +463,7 @@ class MainActivity : AppCompatActivity() {
         val lines = mutableListOf<String>()
         lines += "diag · listener=${notificationAccessOn()} overlay=${Settings.canDrawOverlays(this)} batteryOk=${batteryOk()} alerts=${alertsOk()} bubble=${BubbleService.isRunning}"
         lines += "diag · apps WA=${installed(AppInfo.WHATSAPP)} IG=${installed(AppInfo.INSTAGRAM)} Snap=${installed(AppInfo.SNAPCHAT)} TG=${installed(AppInfo.TELEGRAM)}"
-        lines += "diag · engine=${engine.engine} baseSet=${engine.baseUrl.isNotBlank()} modelSet=${engine.model.isNotBlank()} keySet=${engine.apiKey.isNotBlank()}"
+        lines += "diag · engine=${engine.engine} provider=${engine.provider} baseSet=${engine.baseUrl.isNotBlank()} modelSet=${engine.model.isNotBlank()} keySet=${engine.apiKey.isNotBlank()}"
         lines += "diag · approvals=${MemoryStore.loadApprovals(this).size} learnedSamples=${mem.stats.samples} peopleProfiles=${mem.people.size}"
         lines.forEach { MemoryStore.appendLog(this, it) }
         toast("Diagnostics written to activity log")

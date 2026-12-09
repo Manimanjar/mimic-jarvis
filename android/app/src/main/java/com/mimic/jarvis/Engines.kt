@@ -152,6 +152,66 @@ class OpenAiCompatEngine(
     }
 }
 
+
+data class ProviderPreset(val key: String, val label: String, val baseUrl: String)
+
+object ModelFetcher {
+    val PROVIDERS = listOf(
+        ProviderPreset("mock", "Offline mock (no key)", ""),
+        ProviderPreset("openrouter", "OpenRouter — many free models", "https://openrouter.ai/api/v1"),
+        ProviderPreset("groq", "Groq — free tier, very fast", "https://api.groq.com/openai/v1"),
+        ProviderPreset("gemini", "Gemini — free tier", "https://generativelanguage.googleapis.com/v1beta/openai"),
+        ProviderPreset("openai", "OpenAI", "https://api.openai.com/v1"),
+        ProviderPreset("local", "Local on-phone model (coming soon)", ""),
+        ProviderPreset("custom", "Custom endpoint (advanced)", "")
+    )
+
+    fun presetFor(key: String): ProviderPreset =
+        PROVIDERS.firstOrNull { it.key == key } ?: PROVIDERS[1]
+
+    fun modelsEndpointFor(rawBaseUrl: String): String {
+        var u = rawBaseUrl.trim().trimEnd('/')
+        if (u.endsWith("/chat/completions")) u = u.removeSuffix("/chat/completions")
+        if (u.endsWith("/models")) u = u.removeSuffix("/models")
+        return "$u/models"
+    }
+
+    fun parseModelIds(json: String): List<String> {
+        val ids = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
+        val source = if (ids.isNotEmpty()) ids else
+            Regex("\"name\"\\s*:\\s*\"models/([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
+        return source.distinct()
+    }
+
+    /** Returns (models, error). Exactly one of the two is meaningful. */
+    fun fetchModels(baseUrl: String, apiKey: String): Pair<List<String>, String?> {
+        if (baseUrl.isBlank()) return emptyList<String>() to "base URL is blank"
+        return try {
+            val conn = (URL(modelsEndpointFor(baseUrl)).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("X-Title", "Mimic Jarvis")
+                setRequestProperty("HTTP-Referer", "https://github.com/Manimanjar/mimic-jarvis")
+                if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val safe = if (apiKey.isNotBlank()) text.replace(apiKey, "[redacted]") else text
+                return emptyList<String>() to "HTTP $code: " + safe.take(180).replace("\n", " ")
+            }
+            val models = parseModelIds(text)
+            if (models.isEmpty()) emptyList<String>() to "no models found in response"
+            else models to null
+        } catch (e: Exception) {
+            emptyList<String>() to (e.javaClass.simpleName + ": " + (e.message ?: "")).take(180)
+        }
+    }
+}
+
 object EngineFactory {
     fun fromSettings(s: EngineSettings): ReplyEngine = when (s.engine) {
         "openai" -> OpenAiCompatEngine(s.baseUrl, s.apiKey, s.model)

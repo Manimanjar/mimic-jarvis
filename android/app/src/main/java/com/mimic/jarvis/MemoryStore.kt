@@ -44,6 +44,7 @@ data class TwinMemory(
 
 data class EngineSettings(
     var engine: String = "mock",
+    var provider: String = "openrouter",
     var baseUrl: String = "https://openrouter.ai/api/v1",
     var model: String = "",
     var apiKey: String = ""
@@ -223,6 +224,7 @@ object MemoryStore {
         val p = ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE)
         return EngineSettings(
             engine = p.getString("engine", "mock") ?: "mock",
+            provider = p.getString("provider", "openrouter") ?: "openrouter",
             baseUrl = p.getString("baseUrl", "https://openrouter.ai/api/v1") ?: "https://openrouter.ai/api/v1",
             model = p.getString("model", "") ?: "",
             apiKey = p.getString("apiKey", "") ?: ""
@@ -232,6 +234,7 @@ object MemoryStore {
     fun saveEngine(ctx: Context, s: EngineSettings) {
         ctx.getSharedPreferences(DATA_PREFS, Context.MODE_PRIVATE).edit()
             .putString("engine", s.engine)
+            .putString("provider", s.provider)
             .putString("baseUrl", s.baseUrl)
             .putString("model", s.model)
             .putString("apiKey", s.apiKey)

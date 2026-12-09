@@ -3,9 +3,32 @@ package com.mimic.jarvis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnginesTest {
+    @Test
+    fun providerPresetsHaveBaseUrls() {
+        assertEquals("https://openrouter.ai/api/v1", ModelFetcher.presetFor("openrouter").baseUrl)
+        assertEquals("https://api.groq.com/openai/v1", ModelFetcher.presetFor("groq").baseUrl)
+        assertTrue(ModelFetcher.presetFor("gemini").baseUrl.contains("generativelanguage"))
+        assertEquals(
+            "https://openrouter.ai/api/v1/models",
+            ModelFetcher.modelsEndpointFor("https://openrouter.ai/api/v1/chat/completions")
+        )
+    }
+
+    @Test
+    fun parseModelIdsFromOpenAiStyleJson() {
+        val json = """{"data":[{"id":"google/gemini-2.0-flash-001"},{"id":"meta-llama/llama-3.3-70b-instruct"}]}"""
+        assertEquals(
+            listOf("google/gemini-2.0-flash-001", "meta-llama/llama-3.3-70b-instruct"),
+            ModelFetcher.parseModelIds(json)
+        )
+        val geminiStyle = """{"models":[{"name":"models/gemini-2.0-flash"}]}"""
+        assertEquals(listOf("gemini-2.0-flash"), ModelFetcher.parseModelIds(geminiStyle))
+    }
+
     @Test
     fun endpointNormalization() {
         assertEquals(
