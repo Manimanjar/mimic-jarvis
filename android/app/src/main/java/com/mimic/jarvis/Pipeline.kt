@@ -69,7 +69,7 @@ object Pipeline {
         if (pkg !in AppInfo.SUPPORTED) return
         val text = incoming.trim()
         if (text.isBlank() || contact.isBlank()) return
-        if (remoteIntent != null && remoteKey != null) {
+        if (replyIntent != null && remoteKey != null) {
             storePending(PendingReply(pkg, contact, remoteKey, replyIntent, contentIntent))
         } else if (contentIntent != null) {
             storePending(PendingReply(pkg, contact, null, null, contentIntent))
@@ -193,7 +193,7 @@ object Pipeline {
                 val bundle = Bundle()
                 bundle.putCharSequence(remoteKey, text)
                 val remoteInput = RemoteInput.Builder(remoteKey).build()
-                RemoteInput.addResultsToIntent(listOf(remoteInput), intent, bundle)
+                RemoteInput.addResultsToIntent(arrayOf(remoteInput), intent, bundle)
                 replyIntent.send(ctx, 0, intent)
                 log(ctx, "replied on ${AppInfo.label(pkg)} to $contact")
                 true

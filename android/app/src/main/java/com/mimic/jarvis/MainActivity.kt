@@ -240,7 +240,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun notificationAccessOn(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS)
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
         return enabled?.contains(packageName) == true
     }
 
