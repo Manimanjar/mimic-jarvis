@@ -16,7 +16,6 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="#12121F"
-            android:navigationIcon="@android:drawable/ic_menu_sort"
             android:title="Dashboard"
             app:titleTextColor="#ECEAF6" />
 
