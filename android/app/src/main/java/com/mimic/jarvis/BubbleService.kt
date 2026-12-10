@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -29,6 +31,7 @@ class BubbleService : Service() {
     private var badgeView: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
+    private var pulseAnimator: AnimatorSet? = null
     private var updateReceiver: android.content.BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -50,6 +53,10 @@ class BubbleService : Service() {
     override fun onDestroy() {
         try {
             updateReceiver?.let { unregisterReceiver(it) }
+        } catch (_: Exception) {
+        }
+        try {
+            pulseAnimator?.cancel()
         } catch (_: Exception) {
         }
         try {
@@ -107,6 +114,17 @@ class BubbleService : Service() {
             y = 320
         }
         bubbleParams = params
+        val bubbleGraphic = view.findViewById<TextView>(R.id.bubble_view)
+        pulseAnimator = AnimatorSet().apply {
+            val sx = ObjectAnimator.ofFloat(bubbleGraphic, "scaleX", 1f, 1.07f).apply {
+                duration = 950; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE
+            }
+            val sy = ObjectAnimator.ofFloat(bubbleGraphic, "scaleY", 1f, 1.07f).apply {
+                duration = 950; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE
+            }
+            playTogether(sx, sy)
+            start()
+        }
         badgeView = view.findViewById(R.id.bubble_badge)
         var downX = 0f
         var downY = 0f
@@ -203,7 +221,7 @@ class BubbleService : Service() {
         val wm = windowManager ?: return
         val view = LayoutInflater.from(this).inflate(R.layout.bubble_panel, null)
         val density = resources.displayMetrics.density
-        val widthPx = (300 * density).toInt()
+        val widthPx = (288 * density).toInt()
         val bp = bubbleParams
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -257,10 +275,13 @@ class BubbleService : Service() {
             }
             startActivity(intent)
         }
-        view.findViewById<Button>(R.id.panelClose).setOnClickListener { closePanel() }
+        view.findViewById<TextView>(R.id.panelCloseX).setOnClickListener { closePanel() }
         try {
             wm.addView(view, params)
             panelView = view
+            view.alpha = 0f
+            view.translationY = 14f
+            view.animate().alpha(1f).translationY(0f).setDuration(180).start()
             refreshPanel()
         } catch (_: Exception) {
             panelView = null
@@ -268,6 +289,10 @@ class BubbleService : Service() {
     }
 
     private fun closePanel() {
+        try {
+            pulseAnimator?.cancel()
+        } catch (_: Exception) {
+        }
         try {
             panelView?.let { windowManager?.removeView(it) }
         } catch (_: Exception) {
@@ -284,8 +309,14 @@ class BubbleService : Service() {
         } catch (_: Exception) {
             false
         }
+        val readerOn = try {
+            val enabledServices = Settings.Secure.getString(contentResolver, "enabled_accessibility_services") ?: ""
+            enabledServices.contains("$packageName/${ChatReaderService::class.java.name}")
+        } catch (_: Exception) {
+            false
+        }
         panel.findViewById<TextView>(R.id.panelStatus).text =
-            "Replies: ${if (enabled) "ON" else "PAUSED"} · approvals: $approvals · chat access: ${if (listenerOn) "on" else "off"}"
+            "Replies: ${if (enabled) "ON" else "PAUSED"} · approvals: $approvals\nChat access: ${if (listenerOn) "on" else "off"} · Screen reader: ${if (readerOn) "on" else "off"}"
         val target = MemoryStore.latestTarget(this)
         panel.findViewById<TextView>(R.id.panelTarget).text = if (target != null) {
             "Target: ${AppInfo.label(target.first)} · ${target.second}"

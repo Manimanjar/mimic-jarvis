@@ -63,6 +63,30 @@ object Pipeline {
         }
     }
 
+    /** Screen-reader capture: store newly visible messages, learn profile. Never sends. */
+    fun captureVisibleChat(ctx: Context, pkg: String, contact: String, messages: List<Pair<String, Boolean>>) {
+        if (pkg !in AppInfo.SUPPORTED || contact.isBlank() || messages.isEmpty()) return
+        val existing = MemoryStore.recentFor(ctx, contact, 150).map { it.text to it.outgoing }.toSet()
+        var added = 0
+        messages.forEach { (text, outgoing) ->
+            val t = text.trim()
+            if (t.isNotBlank() && (t to outgoing) !in existing) {
+                MemoryStore.appendChat(ctx, ChatMessage(pkg, contact, t, outgoing = outgoing))
+                added++
+            }
+        }
+        if (added == 0) return
+        val recent = MemoryStore.recentFor(ctx, contact, 80)
+        val incomingTexts = recent.filter { !it.outgoing }.map { it.text }
+        if (incomingTexts.size >= 3) {
+            val profile = TopicAnalyzer.analyze(incomingTexts)
+            val goal = MemoryStore.loadTwin(ctx).people[contact.lowercase()]?.goal ?: "chat"
+            MemoryStore.savePersonProfile(ctx, contact, profile, goal)
+        }
+        log(ctx, "screen chat captured · ${AppInfo.label(pkg)} · $contact · +$added new")
+        notifyUi(ctx)
+    }
+
     fun handleIncoming(
         ctx: Context,
         pkg: String,

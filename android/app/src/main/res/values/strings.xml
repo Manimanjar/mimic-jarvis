@@ -3,4 +3,5 @@
     <string name="app_name">Mimic Jarvis</string>
     <string name="drawer_open">Open navigation drawer</string>
     <string name="drawer_close">Close navigation drawer</string>
+    <string name="accessibility_service_description">Mimic screen chat reader: detects the currently open WhatsApp, Instagram, Snapchat, Telegram or SMS chat (contact and visible messages) so Mimic can understand the conversation. Read-only — it never types, taps or sends.</string>
 </resources>

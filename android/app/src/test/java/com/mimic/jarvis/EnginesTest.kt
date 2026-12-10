@@ -8,6 +8,13 @@ import org.junit.Test
 
 class EnginesTest {
     @Test
+    fun fetchModelsRequiresApiKey() {
+        val (models, error) = ModelFetcher.fetchModels("https://openrouter.ai/api/v1", "")
+        assertTrue(models.isEmpty())
+        assertTrue((error ?: "").contains("API key"))
+    }
+
+    @Test
     fun providerPresetsHaveBaseUrls() {
         assertEquals("https://openrouter.ai/api/v1", ModelFetcher.presetFor("openrouter").baseUrl)
         assertEquals("https://api.groq.com/openai/v1", ModelFetcher.presetFor("groq").baseUrl)

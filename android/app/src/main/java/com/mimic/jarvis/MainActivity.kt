@@ -159,6 +159,9 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
             )
         }
+        findViewById<Button>(R.id.btnScreenReader).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         findViewById<Button>(R.id.btnNotif).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
@@ -308,6 +311,19 @@ class MainActivity : AppCompatActivity() {
         val modelSpinner = findViewById<Spinner>(R.id.modelSpinner)
         val initial = if (s.model.isNotBlank()) listOf(s.model) else listOf("— fetch models first —")
         modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, initial)
+        var providerArmed = false
+        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!providerArmed) return
+                findViewById<EditText>(R.id.modelEdit).setText("")
+                modelSpinner.adapter = ArrayAdapter(
+                    this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                    listOf("— fetch models first —")
+                )
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        Handler(Looper.getMainLooper()).post { providerArmed = true }
         modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val item = parent?.getItemAtPosition(position) as? String
@@ -336,6 +352,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val key = findViewById<EditText>(R.id.apiKeyEdit).text.toString().trim()
+        if (key.isBlank()) {
+            MemoryStore.appendLog(this, "model fetch blocked · API key is blank")
+            toast("Paste your API key first — models are fetched live with it")
+            refreshAll()
+            return
+        }
         toast("Fetching models from ${preset.label}…")
         Thread {
             val (models, error) = ModelFetcher.fetchModels(base, key)
@@ -523,7 +545,7 @@ class MainActivity : AppCompatActivity() {
             false
         }
         val lines = mutableListOf<String>()
-        lines += "diag · listener=${notificationAccessOn()} overlay=${Settings.canDrawOverlays(this)} batteryOk=${batteryOk()} alerts=${alertsOk()} bubble=${BubbleService.isRunning}"
+        lines += "diag · listener=${notificationAccessOn()} overlay=${Settings.canDrawOverlays(this)} batteryOk=${batteryOk()} alerts=${alertsOk()} bubble=${BubbleService.isRunning} screenReader=${accessibilityOn()}"
         lines += "diag · apps WA=${installed(AppInfo.WHATSAPP)} IG=${installed(AppInfo.INSTAGRAM)} Snap=${installed(AppInfo.SNAPCHAT)} TG=${installed(AppInfo.TELEGRAM)}"
         lines += "diag · engine=${engine.engine} provider=${engine.provider} baseSet=${engine.baseUrl.isNotBlank()} modelSet=${engine.model.isNotBlank()} keySet=${engine.apiKey.isNotBlank()}"
         lines += "diag · approvals=${MemoryStore.loadApprovals(this).size} learnedSamples=${mem.stats.samples} peopleProfiles=${mem.people.size}"
@@ -542,6 +564,11 @@ class MainActivity : AppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
+    private fun accessibilityOn(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_accessibility_services") ?: ""
+        return enabled.contains("$packageName/${ChatReaderService::class.java.name}")
+    }
+
     private fun alertsOk(): Boolean = if (Build.VERSION.SDK_INT >= 33) {
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     } else {
@@ -557,6 +584,13 @@ class MainActivity : AppCompatActivity() {
         status.append(if (batteryOk()) "✓ Battery unrestricted" else "○ Battery — allow unrestricted or the bubble may be killed")
         status.append("\n")
         status.append(if (alertsOk()) "✓ Approval alerts" else "○ Approval alerts — tap “4 · Alerts”")
+        status.append("\n")
+        val engSettings = MemoryStore.loadEngine(this)
+        val engineReady = engSettings.engine == "openai" && engSettings.apiKey.isNotBlank() && engSettings.model.isNotBlank()
+        status.append("\n")
+        status.append(if (engineReady) "✓ Reply engine: ${engSettings.provider}/${engSettings.model}" else "○ Reply engine not configured — offline template fallback (add API key in Reply Engine)")
+        status.append("\n")
+        status.append(if (accessibilityOn()) "✓ Screen chat reader ON — opened chats are detected" else "○ Screen chat reader OFF (optional) — Settings")
         status.append("\n")
         status.append(if (MemoryStore.engineEnabled(this)) "✓ Replies ON" else "○ Replies PAUSED — tap Start on the bubble")
         status.append("\n")

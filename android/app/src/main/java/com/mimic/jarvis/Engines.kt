@@ -102,6 +102,10 @@ class OpenAiCompatEngine(
             lastError = "base URL or model is blank"
             return null
         }
+        if (apiKey.isBlank()) {
+            lastError = "API key is blank — paste it in Reply Engine"
+            return null
+        }
         return try {
             val url = URL(endpointFor(baseUrl))
             val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -185,6 +189,7 @@ object ModelFetcher {
 
     /** Returns (models, error). Exactly one of the two is meaningful. */
     fun fetchModels(baseUrl: String, apiKey: String): Pair<List<String>, String?> {
+        if (apiKey.isBlank()) return emptyList<String>() to "Paste your API key first — models are fetched live with it, never preset"
         if (baseUrl.isBlank()) return emptyList<String>() to "base URL is blank"
         return try {
             val conn = (URL(modelsEndpointFor(baseUrl)).openConnection() as HttpURLConnection).apply {

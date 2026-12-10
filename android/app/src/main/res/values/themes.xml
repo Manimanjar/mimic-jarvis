@@ -8,5 +8,7 @@
         <item name="android:navigationBarColor">@color/mimic_bg</item>
         <item name="android:textColorPrimary">@color/mimic_text</item>
         <item name="android:textColorSecondary">@color/mimic_muted</item>
+        <item name="buttonStyle">@style/Widget.Mimic.Button</item>
+        <item name="materialButtonStyle">@style/Widget.Mimic.Button</item>
     </style>
 </resources>
